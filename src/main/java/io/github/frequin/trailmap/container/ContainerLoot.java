@@ -18,6 +18,7 @@ import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructurePiece;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import io.github.frequin.trailmap.TrailMap;
@@ -38,6 +39,12 @@ public final class ContainerLoot {
 
 	/** Container entities that can receive a Trail Map. */
 	public static final TagKey<EntityType<?>> CONTAINER_ENTITIES = TagKey.create(Registries.ENTITY_TYPE, TrailMap.id("container_entities"));
+
+	/**
+	 * Structures whose pieces do not cover their containers vertically: some place chests below their piece's box, others
+	 * are generated at another height than the one their pieces are saved with. Only the horizontal position counts there.
+	 */
+	public static final TagKey<Structure> CONTAINERS_AT_ANY_HEIGHT = TagKey.create(Registries.STRUCTURE, TrailMap.id("containers_at_any_height"));
 
 	private ContainerLoot() {
 	}
@@ -65,18 +72,23 @@ public final class ContainerLoot {
 		}
 	}
 
-	/** Every structure that has a piece at this position: several may overlap there. */
+	/** Every structure whose container this position can be: several may overlap there. */
 	private static List<InstanceKey> structuresAt(ServerLevel level, BlockPos pos) {
 		StructureManager manager = level.structureManager();
 		Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
 		List<InstanceKey> structures = new ArrayList<>();
 		for (StructureStart start : manager.startsForStructure(pos.getX() >> 4, pos.getZ() >> 4, structure -> true)) {
-			if (manager.structureHasPieceAt(pos, start)) {
+			if (hasPieceAt(start, pos, registry.wrapAsHolder(start.getStructure()).is(CONTAINERS_AT_ANY_HEIGHT))) {
 				registry.getResourceKey(start.getStructure()).ifPresent(structure -> structures.add(new InstanceKey(level.dimension().identifier().toString(),
 						structure.identifier().toString(), new ChunkCoord(start.getChunkPos().x(), start.getChunkPos().z()))));
 			}
 		}
 		return structures;
+	}
+
+	private static boolean hasPieceAt(StructureStart start, BlockPos pos, boolean atAnyHeight) {
+		return start.getPieces().stream().map(StructurePiece::getBoundingBox)
+				.anyMatch(box -> box.isInside(pos.getX(), atAnyHeight ? box.minY() : pos.getY(), pos.getZ()));
 	}
 
 	private static void drawTrailMap(Container container, RandomSource random) {

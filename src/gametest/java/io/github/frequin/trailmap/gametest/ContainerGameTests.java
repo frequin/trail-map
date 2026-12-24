@@ -3,8 +3,11 @@ package io.github.frequin.trailmap.gametest;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
@@ -15,6 +18,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.Container;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.RandomizableContainer;
@@ -68,6 +72,57 @@ public class ContainerGameTests {
 				() -> unpackedTimes(helper, Blocks.CHEST, MINESHAFT_LOOT, 200));
 
 		assertNoMap(helper, "chests between two pieces", maps);
+		helper.succeed();
+	}
+
+	/** The chests of a desert pyramid lie 11 blocks below its only piece. */
+	@GameTest
+	public void aContainerUnderAStructureTaggedAtAnyHeightCanGetATrailMap(GameTestHelper helper) {
+		int maps = TestStructures.inStructure(helper, BuiltinStructures.DESERT_PYRAMID, List.of(POS.above(11)),
+				() -> unpackedTimes(helper, Blocks.CHEST, ONE_STONE, 400));
+
+		assertAboutOneInTenOf400(helper, "chests under a desert pyramid", maps);
+		helper.succeed();
+	}
+
+	/** A reloaded igloo is known at another height than its own, above or below it. */
+	@GameTest
+	public void aContainerAboveAStructureTaggedAtAnyHeightCanGetATrailMap(GameTestHelper helper) {
+		int maps = TestStructures.inStructure(helper, BuiltinStructures.IGLOO, List.of(POS.below(20)),
+				() -> unpackedTimes(helper, Blocks.CHEST, ONE_STONE, 400));
+
+		assertAboutOneInTenOf400(helper, "chests above an igloo's piece", maps);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void aContainerBesideAStructureTaggedAtAnyHeightNeverGetsATrailMap(GameTestHelper helper) {
+		int maps = TestStructures.inStructure(helper, BuiltinStructures.DESERT_PYRAMID, List.of(POS.above(11).west(), POS.above(11).east()),
+				() -> unpackedTimes(helper, Blocks.CHEST, ONE_STONE, 200));
+
+		assertNoMap(helper, "chests beside a desert pyramid", maps);
+		helper.succeed();
+	}
+
+	/** Such as the chest of a dungeon. */
+	@GameTest
+	public void aContainerUnderAnotherStructureNeverGetsATrailMap(GameTestHelper helper) {
+		int maps = TestStructures.inStructure(helper, BuiltinStructures.VILLAGE_PLAINS, List.of(POS.above()),
+				() -> unpackedTimes(helper, Blocks.CHEST, ONE_STONE, 200));
+
+		assertNoMap(helper, "chests under a village", maps);
+		helper.succeed();
+	}
+
+	@GameTest
+	public void theStructuresTaggedAtAnyHeightAreThoseWhosePiecesDoNotCoverTheirChests(GameTestHelper helper) {
+		Set<String> tagged = helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE)
+				.getOrThrow(TagKey.create(Registries.STRUCTURE, Identifier.parse("trail_map:containers_at_any_height"))).stream()
+				.map(holder -> holder.unwrapKey().orElseThrow().identifier().toString())
+				.collect(Collectors.toCollection(TreeSet::new));
+
+		helper.assertTrue(tagged.equals(Set.of("minecraft:desert_pyramid", "minecraft:jungle_pyramid", "minecraft:igloo", "minecraft:ocean_ruin_cold",
+				"minecraft:ocean_ruin_warm")), "tagged " + tagged);
 		helper.succeed();
 	}
 

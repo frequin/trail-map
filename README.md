@@ -36,6 +36,8 @@ Each container of a structure, in any dimension, draws once when it generates it
 | `#trail_map:containers` (blocks) | chest, trapped chest, barrel |
 | `#trail_map:container_entities` (entity types) | chest minecart |
 
+A container belongs to a structure when it is inside one of its pieces. Some structures have containers above or below their pieces; those listed in the structure tag `#trail_map:containers_at_any_height` (`data/trail_map/tags/worldgen/structure/containers_at_any_height.json`) only need the container to be at the horizontal position of a piece, at any height. By default: desert pyramids, jungle pyramids, igloos and ocean ruins. For these, any other container above or below, such as the chest of a dungeon, counts too.
+
 A map can lead to any structure that generates in the Overworld, those of other mods included, except the ones in the structure tag `#trail_map:excluded_destinations` (`data/trail_map/tags/worldgen/structure/excluded_destinations.json`). By default: strongholds, ruined portals, buried treasures, monuments, swamp huts and trail ruins.
 
 A map never leads to a looted structure (one where at least one of the containers above has generated its loot, even empty) or to a structure that another map already leads to, even if that map is lost. This memory is shared by all players and saved with the world, in `data/trail_map/structures.dat`. A structure emptied before the mod was installed is not known as looted.

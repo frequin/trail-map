@@ -113,6 +113,21 @@ public class MemoryGameTests {
 		assertLootingSetsAside(helper, () -> ContainerGameTests.unpackedTimes(helper, Blocks.BARREL, "trail_map-gametest:full_of_swords", 1));
 	}
 
+	/** Its chests lie below its only piece. */
+	@GameTest
+	public void aDesertPyramidIsLootedOnceOneOfItsChestsIsOpened(GameTestHelper helper) {
+		TestPlayer player = TestPlayer.holdingTrailMap(helper);
+		ChunkCoord pyramid = player.chunkEast(40);
+		TestStructures.inStructure(helper, BuiltinStructures.DESERT_PYRAMID, new ChunkPos(pyramid.x(), pyramid.z()), List.of(ContainerGameTests.POS.above(11)),
+				() -> openChest(helper));
+		use(player, Map.of("minecraft:desert_pyramid", pyramid, IGLOO, player.chunkEast(60))).finishLoading();
+
+		helper.runAfterDelay(SEARCH_TICKS, () -> {
+			assertLeadsTo(helper, player.getMainHandItem(), IGLOO_NAME, player.chunkEast(60));
+			helper.succeed();
+		});
+	}
+
 	private static void assertLootingSetsAside(GameTestHelper helper, Supplier<?> looting) {
 		TestPlayer player = TestPlayer.holdingTrailMap(helper);
 		inVillage(helper, player.chunkEast(40), looting);
