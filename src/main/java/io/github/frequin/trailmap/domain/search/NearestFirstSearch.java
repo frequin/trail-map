@@ -12,17 +12,17 @@ import java.util.Set;
 import java.util.random.RandomGenerator;
 
 import io.github.frequin.trailmap.domain.Clock;
-import io.github.frequin.trailmap.domain.InstanceKey;
+import io.github.frequin.trailmap.domain.StructureKey;
 
 /**
- * Finds the nearest Instance of each of the nearest Structure Types, by exact
+ * Finds the nearest structure of each of the nearest Structure Types, by exact
  * horizontal distance from the origin, and draws one of them at random.
  *
  * <p>A placement is a Structure Type. Candidates of every placement are merged
- * in one min-heap. The first candidate of a placement popped that holds an
- * Instance is its nearest one: the placement becomes a Candidate Type and is no
+ * in one min-heap. The first candidate of a placement popped that holds a
+ * structure is its nearest one: the placement becomes a Candidate Type and is no
  * longer searched. The search ends once it has enough Candidate Types, or
- * nothing left to examine. Looted and targeted Instances are set aside by key
+ * nothing left to examine. Looted and targeted structures are set aside by key
  * before any presence test. The search
  * runs in steps under a time budget given by the caller; a step also ends when
  * the nearest candidate's chunk has yet to load (see {@link #isWaiting()}).
@@ -46,7 +46,7 @@ public final class NearestFirstSearch<P> {
 	private final Set<Entry<P>> seen = new HashSet<>();
 	/** Nearest candidate, already popped, whose chunk is loading. */
 	private Entry<P> pending;
-	/** The nearest Instance of each Candidate Type found so far. */
+	/** The nearest structure of each Candidate Type found so far. */
 	private final Map<P, SearchResult.Found> candidateTypes = new LinkedHashMap<>();
 	private SearchResult result;
 
@@ -66,15 +66,11 @@ public final class NearestFirstSearch<P> {
 		candidateTypes.clear();
 		Map<P, List<String>> structuresByPlacement = new LinkedHashMap<>();
 		for (String structureId : request.structureIds().stream().sorted().toList()) {
-			for (P placement : world.placements(request.dimension(), structureId)) {
+			for (P placement : world.placements(structureId)) {
 				structuresByPlacement.computeIfAbsent(placement, p -> new ArrayList<>()).add(structureId);
 			}
 		}
-		structuresByPlacement.forEach((placement, structureIds) -> sources.add(new Source<>(placement, structureIds, world.candidates(request.dimension(), placement, request.origin()))));
-	}
-
-	public SearchRequest request() {
-		return request;
+		structuresByPlacement.forEach((placement, structureIds) -> sources.add(new Source<>(placement, structureIds, world.candidates(placement, request.origin()))));
 	}
 
 	/**
@@ -106,10 +102,6 @@ public final class NearestFirstSearch<P> {
 		pending = null;
 	}
 
-	public boolean isDone() {
-		return result != null;
-	}
-
 	/** Whether the last step ended because a chunk is loading: another step on the same tick would be wasted. */
 	public boolean isWaiting() {
 		return pending != null;
@@ -121,7 +113,7 @@ public final class NearestFirstSearch<P> {
 		}
 		Entry<P> entry = heap.poll();
 		if (entry == null) {
-			return !candidateTypes.isEmpty() ? draw() : new SearchResult.NothingFound(request.dimension(), request.maxRadius());
+			return !candidateTypes.isEmpty() ? draw() : new SearchResult.NothingFound();
 		}
 		if (candidateTypes.containsKey(entry.placement())) {
 			return null;
@@ -129,19 +121,19 @@ public final class NearestFirstSearch<P> {
 		return seen.add(entry) && !representsAnotherType(entry) ? test(entry) : null;
 	}
 
-	/** Whether the structure is already the nearest one of another Structure Type, whose placement it shares. */
+	/** Whether the structure is already the nearest one of another Structure Type: it may belong to several. */
 	private boolean representsAnotherType(Entry<P> entry) {
-		InstanceKey key = keyOf(entry);
-		return candidateTypes.values().stream().anyMatch(found -> found.instance().equals(key));
+		StructureKey key = keyOf(entry);
+		return candidateTypes.values().stream().anyMatch(found -> found.structure().equals(key));
 	}
 
 	private SearchResult test(Entry<P> entry) {
-		// Asked again each time: the Instance may have been looted or targeted while its chunk was loading.
-		if (request.unavailable().test(keyOf(entry))) {
+		// Asked again each time: the structure may have been looted or targeted while its chunk was loading.
+		if (request.lootedOrTargeted().test(keyOf(entry))) {
 			pending = null;
 			return null;
 		}
-		Presence presence = world.presence(request.dimension(), entry.structureId(), entry.placement(), entry.candidate().chunk());
+		Presence presence = world.presence(entry.structureId(), entry.placement(), entry.candidate().chunk());
 		pending = presence == Presence.PENDING ? entry : null;
 		if (presence != Presence.PRESENT) {
 			return null;
@@ -153,7 +145,7 @@ public final class NearestFirstSearch<P> {
 
 	/** Draws the Destination, each Candidate Type having the same chance. */
 	private SearchResult draw() {
-		if (candidateTypes.values().stream().anyMatch(found -> request.unavailable().test(found.instance()))) {
+		if (candidateTypes.values().stream().anyMatch(found -> request.lootedOrTargeted().test(found.structure()))) {
 			// Looted or targeted since it was found. The next one of its type may be farther than other types: search again.
 			begin();
 			return null;
@@ -162,8 +154,8 @@ public final class NearestFirstSearch<P> {
 		return found.get(random.nextInt(found.size()));
 	}
 
-	private InstanceKey keyOf(Entry<P> entry) {
-		return new InstanceKey(request.dimension(), entry.structureId(), entry.candidate().chunk());
+	private StructureKey keyOf(Entry<P> entry) {
+		return new StructureKey(request.dimension(), entry.structureId(), entry.candidate().chunk());
 	}
 
 	/**

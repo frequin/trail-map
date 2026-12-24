@@ -37,7 +37,6 @@ import io.github.frequin.trailmap.TrailMap;
 import io.github.frequin.trailmap.domain.BlockXZ;
 import io.github.frequin.trailmap.domain.ChunkCoord;
 import io.github.frequin.trailmap.domain.search.CandidateSource;
-import io.github.frequin.trailmap.domain.search.ChunkSpiralCandidates;
 import io.github.frequin.trailmap.domain.search.FixedCandidates;
 import io.github.frequin.trailmap.domain.search.Presence;
 import io.github.frequin.trailmap.domain.search.RandomSpreadCandidates;
@@ -46,7 +45,7 @@ import io.github.frequin.trailmap.domain.search.WorldPort;
 /**
  * The structures of a level, for one search. A placement is a {@code structure_set}, the Structure Type of the glossary.
  *
- * <p>Serves its own level only: the {@code dimension} arguments are ignored. Server thread only.
+ * <p>Server thread only.
  */
 public final class MinecraftWorld implements WorldPort<Holder<StructureSet>> {
 
@@ -86,12 +85,12 @@ public final class MinecraftWorld implements WorldPort<Holder<StructureSet>> {
 	}
 
 	@Override
-	public List<Holder<StructureSet>> placements(String dimension, String structureId) {
+	public List<Holder<StructureSet>> placements(String structureId) {
 		return List.copyOf(setsByStructure.getOrDefault(structureId, Set.of()));
 	}
 
 	@Override
-	public CandidateSource candidates(String dimension, Holder<StructureSet> set, BlockXZ origin) {
+	public CandidateSource candidates(Holder<StructureSet> set, BlockXZ origin) {
 		StructurePlacement placement = set.value().placement();
 		Function<ChunkCoord, BlockXZ> locatePos = chunk -> {
 			BlockPos pos = placement.getLocatePos(new ChunkPos(chunk.x(), chunk.z()));
@@ -102,16 +101,16 @@ public final class MinecraftWorld implements WorldPort<Holder<StructureSet>> {
 					(cellX, cellZ) -> coord(spread.getPotentialStructureChunk(state.getLevelSeed(), cellX * spread.spacing(), cellZ * spread.spacing())), locatePos);
 			case ConcentricRingsStructurePlacement rings -> {
 				List<ChunkPos> positions = state.getRingPositionsFor(rings);
-				yield new FixedCandidates(origin, positions == null ? List.of() : positions.stream().map(MinecraftWorld::coord).toList(), locatePos);
+				yield new FixedCandidates(positions == null ? List.of() : positions.stream().map(MinecraftWorld::coord).toList(), locatePos);
 			}
-			case DimensionOriginStructurePlacement ignored -> new FixedCandidates(origin, List.of(coord(state.getDimensionOrigin())), locatePos);
+			case DimensionOriginStructurePlacement ignored -> new FixedCandidates(List.of(coord(state.getDimensionOrigin())), locatePos);
 			// Placement type of another mod.
-			default -> new ChunkSpiralCandidates(origin, locatePos);
+			default -> RandomSpreadCandidates.everyChunk(origin, locatePos);
 		};
 	}
 
 	@Override
-	public Presence presence(String dimension, String structureId, Holder<StructureSet> set, ChunkCoord chunk) {
+	public Presence presence(String structureId, Holder<StructureSet> set, ChunkCoord chunk) {
 		ChunkPos pos = new ChunkPos(chunk.x(), chunk.z());
 		Structure structure = structures.getValue(Identifier.parse(structureId));
 		CompletableFuture<ChunkResult<ChunkAccess>> load = loading.get(pos);

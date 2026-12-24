@@ -39,6 +39,11 @@ public final class RandomSpreadCandidates implements CandidateSource {
 		this.locatePos = locatePos;
 	}
 
+	/** Fallback for placements without a known layout: every chunk is a candidate. */
+	public static RandomSpreadCandidates everyChunk(BlockXZ origin, Function<ChunkCoord, BlockXZ> locatePos) {
+		return new RandomSpreadCandidates(origin, 1, ChunkCoord::new, locatePos);
+	}
+
 	@Override
 	public double nextLowerBound() {
 		// A cell of ring r is at least (r - 1) * spacing chunks away from the origin's chunk.

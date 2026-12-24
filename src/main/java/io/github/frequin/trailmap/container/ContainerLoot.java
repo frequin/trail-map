@@ -23,7 +23,7 @@ import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import io.github.frequin.trailmap.TrailMap;
 import io.github.frequin.trailmap.domain.ChunkCoord;
-import io.github.frequin.trailmap.domain.InstanceKey;
+import io.github.frequin.trailmap.domain.StructureKey;
 import io.github.frequin.trailmap.item.ModItems;
 import io.github.frequin.trailmap.memory.StructureMemory;
 import io.github.frequin.trailmap.settings.TrailMapSettings;
@@ -34,10 +34,10 @@ import io.github.frequin.trailmap.settings.TrailMapSettings;
  */
 public final class ContainerLoot {
 
-	/** Block containers that can receive a Trail Map. */
+	/** Block containers that can receive a Trail Map, and make their structure looted when they generate their loot. No other block does. */
 	public static final TagKey<Block> CONTAINERS = TagKey.create(Registries.BLOCK, TrailMap.id("containers"));
 
-	/** Container entities that can receive a Trail Map. */
+	/** Container entities that can receive a Trail Map, and make their structure looted when they generate their loot. No other entity does. */
 	public static final TagKey<EntityType<?>> CONTAINER_ENTITIES = TagKey.create(Registries.ENTITY_TYPE, TrailMap.id("container_entities"));
 
 	/**
@@ -64,7 +64,7 @@ public final class ContainerLoot {
 	}
 
 	private static void generated(Container container, ServerLevel level, BlockPos pos) {
-		List<InstanceKey> structures = structuresAt(level, pos);
+		List<StructureKey> structures = structuresAt(level, pos);
 		// Looted even if the loot is empty or the draw fails.
 		structures.forEach(StructureMemory.of(level.getServer())::markLooted);
 		if (!structures.isEmpty() && !container.isEmpty()) {
@@ -73,13 +73,13 @@ public final class ContainerLoot {
 	}
 
 	/** Every structure whose container this position can be: several may overlap there. */
-	private static List<InstanceKey> structuresAt(ServerLevel level, BlockPos pos) {
+	private static List<StructureKey> structuresAt(ServerLevel level, BlockPos pos) {
 		StructureManager manager = level.structureManager();
 		Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
-		List<InstanceKey> structures = new ArrayList<>();
+		List<StructureKey> structures = new ArrayList<>();
 		for (StructureStart start : manager.startsForStructure(pos.getX() >> 4, pos.getZ() >> 4, structure -> true)) {
 			if (hasPieceAt(start, pos, registry.wrapAsHolder(start.getStructure()).is(CONTAINERS_AT_ANY_HEIGHT))) {
-				registry.getResourceKey(start.getStructure()).ifPresent(structure -> structures.add(new InstanceKey(level.dimension().identifier().toString(),
+				registry.getResourceKey(start.getStructure()).ifPresent(structure -> structures.add(new StructureKey(level.dimension().identifier().toString(),
 						structure.identifier().toString(), new ChunkCoord(start.getChunkPos().x(), start.getChunkPos().z()))));
 			}
 		}

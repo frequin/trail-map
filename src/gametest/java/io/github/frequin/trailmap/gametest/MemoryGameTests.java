@@ -59,9 +59,9 @@ public class MemoryGameTests {
 	public void twoSearchesAtTheSameTimeLeadToDifferentStructures(GameTestHelper helper) {
 		TestPlayer first = TestPlayer.holdingTrailMap(helper);
 		TestPlayer second = TestPlayer.holdingTrailMap(helper, first.position());
-		Map<String, ChunkCoord> instances = Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(60));
-		FakeStructures forFirst = use(first, instances);
-		FakeStructures forSecond = use(second, instances);
+		Map<String, ChunkCoord> startChunks = Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(60));
+		FakeStructures forFirst = use(first, startChunks);
+		FakeStructures forSecond = use(second, startChunks);
 
 		helper.startSequence()
 			.thenIdle(SEARCH_TICKS)

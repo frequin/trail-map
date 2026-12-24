@@ -74,10 +74,6 @@ public final class SearchScheduler<K> {
 		return running.containsKey(player);
 	}
 
-	public boolean hasSearches() {
-		return !running.isEmpty();
-	}
-
 	/**
 	 * Advances the searches in turn until the tick budget is spent or none is
 	 * left. Each turn gets an equal share of the time left; a search that waits

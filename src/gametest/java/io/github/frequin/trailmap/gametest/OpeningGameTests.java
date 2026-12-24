@@ -429,8 +429,8 @@ public class OpeningGameTests {
 	}
 
 	/** Uses the map in hand; the search it starts sees the given structures, and lasts until they finish loading. */
-	static FakeStructures use(TestPlayer player, Map<String, ChunkCoord> instances) {
-		FakeStructures structures = new FakeStructures(instances);
+	static FakeStructures use(TestPlayer player, Map<String, ChunkCoord> startChunks) {
+		FakeStructures structures = new FakeStructures(startChunks);
 		TrailMapOpening.withWorld(level -> structures, player::useHeldItem);
 		return structures;
 	}

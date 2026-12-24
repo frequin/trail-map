@@ -178,7 +178,7 @@ public final class TrailMapOpening {
 			return;
 		}
 		// The search has just checked, in this same call on the server thread, that no other map leads there.
-		StructureMemory.of(level.getServer()).markTargeted(found.instance());
+		StructureMemory.of(level.getServer()).markTargeted(found.structure());
 		ItemStack filled = filledMap(level, found);
 		opening.map().shrink(1);
 		if (opening.map().isEmpty()) {
@@ -201,7 +201,7 @@ public final class TrailMapOpening {
 		ItemStack map = new ItemStack(Items.FILLED_MAP);
 		map.set(DataComponents.MAP_ID, id);
 		MapItemSavedData.addTargetDecoration(map, pos, "+", MapDecorationTypes.RED_X);
-		map.set(DataComponents.ITEM_NAME, StructureNames.of(Identifier.parse(found.instance().structureId())));
+		map.set(DataComponents.ITEM_NAME, StructureNames.of(Identifier.parse(found.structure().structureId())));
 		return map;
 	}
 

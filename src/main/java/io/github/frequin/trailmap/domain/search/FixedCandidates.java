@@ -15,7 +15,7 @@ public final class FixedCandidates implements CandidateSource {
 	private final List<Candidate> candidates;
 	private boolean produced;
 
-	public FixedCandidates(BlockXZ origin, List<ChunkCoord> chunks, Function<ChunkCoord, BlockXZ> locatePos) {
+	public FixedCandidates(List<ChunkCoord> chunks, Function<ChunkCoord, BlockXZ> locatePos) {
 		this.candidates = chunks.stream().map(chunk -> new Candidate(chunk, locatePos.apply(chunk))).toList();
 	}
 

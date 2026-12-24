@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -15,7 +16,7 @@ import org.junit.jupiter.api.Test;
 
 import io.github.frequin.trailmap.domain.BlockXZ;
 import io.github.frequin.trailmap.domain.ChunkCoord;
-import io.github.frequin.trailmap.domain.InstanceKey;
+import io.github.frequin.trailmap.domain.StructureKey;
 
 class SearchSchedulerTest {
 
@@ -24,21 +25,28 @@ class SearchSchedulerTest {
 
 	private final FakeClock clock = new FakeClock();
 	private final SearchScheduler<String> scheduler = new SearchScheduler<>(clock, 5 * MS);
+	private final Set<String> players = new HashSet<>();
 	private final Map<String, List<SearchResult>> results = new HashMap<>();
 
-	/** A search whose only Instance is at the given chunk; every presence test costs 1 ms. */
+	/** A search whose only structure is at the given chunk; every presence test costs 1 ms. */
 	private NearestFirstSearch<FakeWorld.Placement> searchFor(int chunkX, int chunkZ) {
 		var huts = new FakeWorld.Placement("huts", 2);
-		var world = new FakeWorld(clock, MS).instance("mod:hut", huts, chunkX, chunkZ);
+		var world = new FakeWorld(clock, MS).structure("mod:hut", huts, chunkX, chunkZ);
 		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, 1, key -> false), clock, new Random(0));
 	}
 
 	private void start(String player, NearestFirstSearch<?> search) {
+		players.add(player);
 		scheduler.start(player, search, result -> results.computeIfAbsent(player, p -> new ArrayList<>()).add(result));
 	}
 
+	/** Whether a search started by this test still runs. */
+	private boolean searching() {
+		return players.stream().anyMatch(scheduler::isSearching);
+	}
+
 	private void tickUntilIdle() {
-		for (int i = 0; i < 100_000 && scheduler.hasSearches(); i++) {
+		for (int i = 0; i < 100_000 && searching(); i++) {
 			scheduler.tick();
 		}
 	}
@@ -51,7 +59,7 @@ class SearchSchedulerTest {
 		assertTrue(scheduler.isSearching("alex"));
 		tickUntilIdle();
 
-		assertEquals(List.of(new SearchResult.Found(new InstanceKey(OVERWORLD, "mod:hut", new ChunkCoord(20, 0)), new BlockXZ(320, 0))), results.get("alex"));
+		assertEquals(List.of(new SearchResult.Found(new StructureKey(OVERWORLD, "mod:hut", new ChunkCoord(20, 0)), new BlockXZ(320, 0))), results.get("alex"));
 		assertFalse(scheduler.isSearching("alex"));
 	}
 
@@ -63,7 +71,7 @@ class SearchSchedulerTest {
 		start("alex", searchFor(0, 4));
 		tickUntilIdle();
 
-		assertEquals(List.of(new SearchResult.Cancelled(), new SearchResult.Found(new InstanceKey(OVERWORLD, "mod:hut", new ChunkCoord(0, 4)), new BlockXZ(0, 64))), results.get("alex"));
+		assertEquals(List.of(new SearchResult.Cancelled(), new SearchResult.Found(new StructureKey(OVERWORLD, "mod:hut", new ChunkCoord(0, 4)), new BlockXZ(0, 64))), results.get("alex"));
 	}
 
 	@Test
@@ -72,8 +80,8 @@ class SearchSchedulerTest {
 		start("steve", searchFor(0, 4));
 		tickUntilIdle();
 
-		assertEquals(List.of(new SearchResult.Found(new InstanceKey(OVERWORLD, "mod:hut", new ChunkCoord(20, 0)), new BlockXZ(320, 0))), results.get("alex"));
-		assertEquals(List.of(new SearchResult.Found(new InstanceKey(OVERWORLD, "mod:hut", new ChunkCoord(0, 4)), new BlockXZ(0, 64))), results.get("steve"));
+		assertEquals(List.of(new SearchResult.Found(new StructureKey(OVERWORLD, "mod:hut", new ChunkCoord(20, 0)), new BlockXZ(320, 0))), results.get("alex"));
+		assertEquals(List.of(new SearchResult.Found(new StructureKey(OVERWORLD, "mod:hut", new ChunkCoord(0, 4)), new BlockXZ(0, 64))), results.get("steve"));
 	}
 
 	@Test
@@ -101,7 +109,7 @@ class SearchSchedulerTest {
 			start(player, searchFor(20, 0));
 		}
 
-		while (scheduler.hasSearches()) {
+		while (searching()) {
 			long before = clock.nanoTime();
 			scheduler.tick();
 			assertTrue(clock.nanoTime() - before <= 5 * MS, "a tick overran its budget");
@@ -116,7 +124,7 @@ class SearchSchedulerTest {
 		}
 
 		Map<String, Integer> endTick = new HashMap<>();
-		for (int tick = 0; scheduler.hasSearches(); tick++) {
+		for (int tick = 0; searching(); tick++) {
 			scheduler.tick();
 			for (String player : players) {
 				if (results.containsKey(player)) {
@@ -135,7 +143,7 @@ class SearchSchedulerTest {
 	void aSearchWaitingForAChunkIsServedOncePerTickAndLeavesTheTimeToOthers() {
 		var huts = new FakeWorld.Placement("huts", 100);
 		// Never loads within this test.
-		var loading = new FakeWorld(clock, MS).instance("mod:hut", huts, 0, 0).loading(Integer.MAX_VALUE);
+		var loading = new FakeWorld(clock, MS).structure("mod:hut", huts, 0, 0).loading(Integer.MAX_VALUE);
 		start("alex", new NearestFirstSearch<>(loading, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, 1, key -> false), clock, new Random(0)));
 
 		scheduler.tick();
@@ -156,14 +164,15 @@ class SearchSchedulerTest {
 	@Test
 	void aSearchEndingMayCancelOneThatWaits() {
 		var huts = new FakeWorld.Placement("huts", 100);
-		var loading = new FakeWorld(clock, MS).instance("mod:hut", huts, 0, 0).loading(Integer.MAX_VALUE);
+		var loading = new FakeWorld(clock, MS).structure("mod:hut", huts, 0, 0).loading(Integer.MAX_VALUE);
 		start("alex", new NearestFirstSearch<>(loading, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, 1, key -> false), clock, new Random(0)));
+		players.add("steve");
 		scheduler.start("steve", searchFor(0, 0), result -> scheduler.cancel("alex"));
 
 		scheduler.tick();
 		scheduler.tick();
 
-		assertFalse(scheduler.hasSearches());
+		assertFalse(searching());
 	}
 
 	@Test

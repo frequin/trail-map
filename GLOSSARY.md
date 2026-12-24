@@ -13,7 +13,7 @@ Structure an opened **Trail Map** leads to, always in the Overworld.
 _Avoid_: target, goal
 
 **Looted Structure**:
-Structure of which at least one container has generated its loot, even if that loot is empty. It can no longer be a **Destination**, for any player.
+Structure of which at least one container has generated its loot, even if that loot is empty. Only the containers that can hold a **Trail Map** count: those in the tags `#trail_map:containers` and `#trail_map:container_entities`. It can no longer be a **Destination**, for any player.
 _Avoid_: visited, explored, cleared
 
 **Targeted Structure**:
