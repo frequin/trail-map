@@ -6,11 +6,11 @@ import io.github.frequin.trailmap.domain.InstanceKey;
 /** How a search ended. */
 public sealed interface SearchResult {
 
-	/** The nearest Instance that is available. */
+	/** The Destination drawn: the nearest Instance of its Structure Type that is neither looted nor targeted. */
 	record Found(InstanceKey instance, BlockXZ pos) implements SearchResult {
 	}
 
-	/** No available Instance within the radius. */
+	/** No Instance within the radius, apart from the looted and targeted ones. */
 	record NothingFound(String dimension, int radius) implements SearchResult {
 	}
 

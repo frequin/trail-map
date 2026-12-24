@@ -100,6 +100,7 @@ public final class FakeWorld implements WorldPort<FakeWorld.Placement> {
 	/** Each chunk holding an Instance has to load: its presence is pending the first {@code polls} times it is asked. */
 	public FakeWorld loading(int polls) {
 		loadingPolls = polls;
+		pollsByChunk.clear();
 		return this;
 	}
 

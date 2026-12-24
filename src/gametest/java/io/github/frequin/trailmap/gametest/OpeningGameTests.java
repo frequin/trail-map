@@ -3,6 +3,9 @@ package io.github.frequin.trailmap.gametest;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -51,6 +54,7 @@ import io.github.frequin.trailmap.domain.ChunkCoord;
 import io.github.frequin.trailmap.item.ModItems;
 import io.github.frequin.trailmap.map.TrailMapOpening;
 import io.github.frequin.trailmap.memory.StructureMemory;
+import io.github.frequin.trailmap.settings.TrailMapSettings;
 
 /** Opening a Trail Map: the search, then the filled map, or a message and the map kept. */
 public class OpeningGameTests {
@@ -89,14 +93,43 @@ public class OpeningGameTests {
 	}
 
 	@GameTest
-	public void theNearestStructureWins(GameTestHelper helper) {
-		TestPlayer player = TestPlayer.holdingTrailMap(helper);
-		use(player, Map.of(VILLAGE, player.chunkEast(40), "minecraft:igloo", player.chunkEast(-20))).finishLoading();
-
+	public void theDestinationIsOneOfTheThreeNearestTypes(GameTestHelper helper) {
+		List<TestPlayer> players = openings(helper);
 		helper.runAfterDelay(SEARCH_TICKS, () -> {
-			assertLeadsTo(helper, player.getMainHandItem(), "structure.minecraft.igloo", player.chunkEast(-20));
+			assertDestinations(helper, players, 1, 40, 80);
 			helper.succeed();
 		});
+	}
+
+	/** Its own environment: a reload changes the settings for every test running at the same time. */
+	@GameTest(environment = "trail_map-gametest:reload_search_settings", maxTicks = 1200)
+	public void aDatapackSetsTheRadiusAndTheNumberOfCandidateTypes(GameTestHelper helper) {
+		Path pack = SettingsGameTests.pack(helper, "trail_map_test_search");
+		List<TestPlayer> players = new ArrayList<>();
+		helper.startSequence()
+			.thenExecute(() -> {
+				SettingsGameTests.writeSettings(pack, "{ \"candidate_types\": 2 }");
+				SettingsGameTests.reload(helper);
+			})
+			.thenWaitUntil(() -> SettingsGameTests.assertSettings(helper, new TrailMapSettings(0.1, 2500, 2)))
+			.thenExecute(() -> players.addAll(openings(helper)))
+			.thenIdle(SEARCH_TICKS)
+			.thenExecute(() -> {
+				assertDestinations(helper, players, 1, 40);
+				players.clear();
+				SettingsGameTests.writeSettings(pack, "{ \"search_radius\": 500 }");
+				SettingsGameTests.reload(helper);
+			})
+			.thenWaitUntil(() -> SettingsGameTests.assertSettings(helper, new TrailMapSettings(0.1, 500, 3)))
+			.thenExecute(() -> players.addAll(openings(helper)))
+			.thenIdle(SEARCH_TICKS)
+			.thenExecute(() -> {
+				assertDestinations(helper, players, 1);
+				SettingsGameTests.delete(pack);
+				SettingsGameTests.reload(helper);
+			})
+			.thenWaitUntil(() -> SettingsGameTests.assertSettings(helper, new TrailMapSettings(0.1, 2500, 3)))
+			.thenSucceed();
 	}
 
 	@GameTest
@@ -363,6 +396,29 @@ public class OpeningGameTests {
 		FakeStructures structures = new FakeStructures(instances);
 		TrailMapOpening.withWorld(level -> structures, player::useHeldItem);
 		return structures;
+	}
+
+	/** Enough players for every Candidate Type to be drawn: one of three is missed about once in 10^10 runs. */
+	private static List<TestPlayer> openings(GameTestHelper helper) {
+		List<TestPlayer> players = new ArrayList<>();
+		for (int i = 0; i < 60; i++) {
+			TestPlayer player = TestPlayer.holdingTrailMap(helper);
+			use(player, Map.of("minecraft:igloo", player.chunkEast(1), VILLAGE, player.chunkEast(40), "minecraft:mansion", player.chunkEast(80),
+					"minecraft:pillager_outpost", player.chunkEast(120))).finishLoading();
+			players.add(player);
+		}
+		return players;
+	}
+
+	/** The players' maps lead to all the structures this many chunks east, and to no other. */
+	private static void assertDestinations(GameTestHelper helper, List<TestPlayer> players, int... chunksEast) {
+		Set<Integer> expected = Arrays.stream(chunksEast).map(chunks -> players.getFirst().chunkEast(chunks).minBlock().x()).boxed().collect(Collectors.toSet());
+		Set<Integer> drawn = players.stream()
+				.map(player -> player.getMainHandItem().getOrDefault(DataComponents.MAP_DECORATIONS, MapDecorations.EMPTY))
+				.flatMap(markers -> markers.decorations().values().stream())
+				.map(marker -> (int) marker.x())
+				.collect(Collectors.toSet());
+		helper.assertTrue(drawn.equals(expected), "markers at x " + drawn + ", expected " + expected);
 	}
 
 	private static Registry<Structure> structures(GameTestHelper helper) {

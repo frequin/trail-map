@@ -40,8 +40,7 @@ public class MemoryGameTests {
 	public void aStructureTargetedByAMapIsNeverTheDestinationOfAnother(GameTestHelper helper) {
 		TestPlayer first = TestPlayer.holdingTrailMap(helper);
 		TestPlayer second = TestPlayer.holdingTrailMap(helper, first.position());
-		Map<String, ChunkCoord> structures = Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(60));
-		use(first, structures).finishLoading();
+		use(first, Map.of(VILLAGE, first.chunkEast(40))).finishLoading();
 
 		helper.startSequence()
 			.thenIdle(SEARCH_TICKS)
@@ -49,7 +48,7 @@ public class MemoryGameTests {
 				assertLeadsTo(helper, first.getMainHandItem(), VILLAGE_NAME, first.chunkEast(40));
 				// The structure stays targeted without its map.
 				first.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
-				use(second, structures).finishLoading();
+				use(second, Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(60))).finishLoading();
 			})
 			.thenIdle(SEARCH_TICKS)
 			.thenExecute(() -> assertLeadsTo(helper, second.getMainHandItem(), IGLOO_NAME, first.chunkEast(60)))
@@ -72,9 +71,7 @@ public class MemoryGameTests {
 			})
 			.thenIdle(SEARCH_TICKS)
 			.thenExecute(() -> {
-				boolean firstToVillage = isTranslation(first.getMainHandItem().getItemName(), VILLAGE_NAME);
-				assertLeadsTo(helper, (firstToVillage ? first : second).getMainHandItem(), VILLAGE_NAME, first.chunkEast(40));
-				assertLeadsTo(helper, (firstToVillage ? second : first).getMainHandItem(), IGLOO_NAME, first.chunkEast(60));
+				assertLeadToBoth(helper, first, second, VILLAGE_NAME, first.chunkEast(40), IGLOO_NAME, first.chunkEast(60));
 			})
 			.thenSucceed();
 	}
@@ -162,9 +159,8 @@ public class MemoryGameTests {
 		MinecraftServer server = helper.getLevel().getServer();
 		TestPlayer first = TestPlayer.holdingTrailMap(helper);
 		TestPlayer second = TestPlayer.holdingTrailMap(helper, first.position());
-		Map<String, ChunkCoord> structures = Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(50), "minecraft:mansion", first.chunkEast(60));
 		inVillage(helper, first.chunkEast(40), () -> openChest(helper));
-		use(first, structures).finishLoading();
+		use(first, Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(50))).finishLoading();
 
 		helper.startSequence()
 			.thenIdle(SEARCH_TICKS)
@@ -176,11 +172,18 @@ public class MemoryGameTests {
 				StructureMemory read = restarted.get(StructureMemory.TYPE);
 				helper.assertTrue(read != null && read != before, "no memory in the save");
 				server.getDataStorage().set(StructureMemory.TYPE, read);
-				use(second, structures).finishLoading();
+				use(second, Map.of(VILLAGE, first.chunkEast(40), IGLOO, first.chunkEast(50), "minecraft:mansion", first.chunkEast(60))).finishLoading();
 			})
 			.thenIdle(SEARCH_TICKS)
 			.thenExecute(() -> assertLeadsTo(helper, second.getMainHandItem(), "structure.minecraft.mansion", first.chunkEast(60)))
 			.thenSucceed();
+	}
+
+	/** One player's map leads to one structure, and the other's to the other. */
+	private static void assertLeadToBoth(GameTestHelper helper, TestPlayer one, TestPlayer other, String nameA, ChunkCoord a, String nameB, ChunkCoord b) {
+		boolean oneToA = isTranslation(one.getMainHandItem().getItemName(), nameA);
+		assertLeadsTo(helper, (oneToA ? one : other).getMainHandItem(), nameA, a);
+		assertLeadsTo(helper, (oneToA ? other : one).getMainHandItem(), nameB, b);
 	}
 
 	private static int openChest(GameTestHelper helper) {

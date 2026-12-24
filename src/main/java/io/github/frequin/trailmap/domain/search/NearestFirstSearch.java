@@ -9,17 +9,21 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 import io.github.frequin.trailmap.domain.Clock;
 import io.github.frequin.trailmap.domain.InstanceKey;
 
 /**
- * Finds the nearest Instance of any searchable Structure, across all their
- * placements, by exact horizontal distance from the origin.
+ * Finds the nearest Instance of each of the nearest Structure Types, by exact
+ * horizontal distance from the origin, and draws one of them at random.
  *
- * <p>Candidates of every placement are merged in one min-heap. The first
- * candidate popped that holds an available Instance is the result. Unavailable
- * Instances are set aside by key before any presence test. The search
+ * <p>A placement is a Structure Type. Candidates of every placement are merged
+ * in one min-heap. The first candidate of a placement popped that holds an
+ * Instance is its nearest one: the placement becomes a Candidate Type and is no
+ * longer searched. The search ends once it has enough Candidate Types, or
+ * nothing left to examine. Looted and targeted Instances are set aside by key
+ * before any presence test. The search
  * runs in steps under a time budget given by the caller; a step also ends when
  * the nearest candidate's chunk has yet to load (see {@link #isWaiting()}).
  */
@@ -34,20 +38,31 @@ public final class NearestFirstSearch<P> {
 	private final WorldPort<P> world;
 	private final SearchRequest request;
 	private final Clock clock;
+	private final RandomGenerator random;
 	private final long maxRadiusSq;
 	private final List<Source<P>> sources = new ArrayList<>();
 	private final PriorityQueue<Entry<P>> heap = new PriorityQueue<>(Comparator.comparingLong(Entry::distanceSq));
 	private final Set<InstanceKey> seen = new HashSet<>();
 	/** Nearest candidate, already popped, whose chunk is loading. */
 	private Entry<P> pending;
+	/** The nearest Instance of each Candidate Type found so far. */
+	private final Map<P, SearchResult.Found> candidateTypes = new LinkedHashMap<>();
 	private SearchResult result;
 
-	public NearestFirstSearch(WorldPort<P> world, SearchRequest request, Clock clock) {
+	public NearestFirstSearch(WorldPort<P> world, SearchRequest request, Clock clock, RandomGenerator random) {
 		this.world = world;
 		this.request = request;
 		this.clock = clock;
+		this.random = random;
 		this.maxRadiusSq = (long) request.maxRadius() * request.maxRadius();
+		begin();
+	}
 
+	private void begin() {
+		sources.clear();
+		heap.clear();
+		seen.clear();
+		candidateTypes.clear();
 		Map<P, List<String>> structuresByPlacement = new LinkedHashMap<>();
 		for (String structureId : request.structureIds().stream().sorted().toList()) {
 			for (P placement : world.placements(request.dimension(), structureId)) {
@@ -105,20 +120,39 @@ public final class NearestFirstSearch<P> {
 		}
 		Entry<P> entry = heap.poll();
 		if (entry == null) {
-			return new SearchResult.NothingFound(request.dimension(), request.maxRadius());
+			return !candidateTypes.isEmpty() ? draw() : new SearchResult.NothingFound(request.dimension(), request.maxRadius());
+		}
+		if (candidateTypes.containsKey(entry.placement())) {
+			return null;
 		}
 		return seen.add(keyOf(entry)) ? test(entry) : null;
 	}
 
 	private SearchResult test(Entry<P> entry) {
-		// Asked again each time: the Instance may have become unavailable while its chunk was loading.
+		// Asked again each time: the Instance may have been looted or targeted while its chunk was loading.
 		if (request.unavailable().test(keyOf(entry))) {
 			pending = null;
 			return null;
 		}
 		Presence presence = world.presence(request.dimension(), entry.structureId(), entry.placement(), entry.candidate().chunk());
 		pending = presence == Presence.PENDING ? entry : null;
-		return presence == Presence.PRESENT ? new SearchResult.Found(keyOf(entry), entry.candidate().locatePos()) : null;
+		if (presence != Presence.PRESENT) {
+			return null;
+		}
+		candidateTypes.put(entry.placement(), new SearchResult.Found(keyOf(entry), entry.candidate().locatePos()));
+		sources.removeIf(source -> source.placement().equals(entry.placement()));
+		return candidateTypes.size() == request.candidateTypes() ? draw() : null;
+	}
+
+	/** Draws the Destination, each Candidate Type having the same chance. */
+	private SearchResult draw() {
+		if (candidateTypes.values().stream().anyMatch(found -> request.unavailable().test(found.instance()))) {
+			// Looted or targeted since it was found. The next one of its type may be farther than other types: search again.
+			begin();
+			return null;
+		}
+		List<SearchResult.Found> found = List.copyOf(candidateTypes.values());
+		return found.get(random.nextInt(found.size()));
 	}
 
 	private InstanceKey keyOf(Entry<P> entry) {

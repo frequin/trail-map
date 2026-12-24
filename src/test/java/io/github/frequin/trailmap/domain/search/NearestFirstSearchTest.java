@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.HashSet;
 import java.util.Optional;
+import java.util.Random;
 import java.util.Set;
 
 import org.junit.jupiter.api.Test;
@@ -28,12 +29,12 @@ class NearestFirstSearchTest {
 	}
 
 	private static NearestFirstSearch<FakeWorld.Placement> search(FakeWorld world, BlockXZ origin, int maxRadius, Set<String> structures) {
-		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, origin, structures, maxRadius, key -> false), new FakeClock());
+		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, origin, structures, maxRadius, 1, key -> false), new FakeClock(), new Random(0));
 	}
 
 	/** A search 1000 blocks around 0, 0; {@code lootedOrTargeted} may change while it runs. */
 	private static NearestFirstSearch<FakeWorld.Placement> search(FakeWorld world, Set<String> structures, Set<InstanceKey> lootedOrTargeted) {
-		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, lootedOrTargeted::contains), new FakeClock());
+		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, 1, lootedOrTargeted::contains), new FakeClock(), new Random(0));
 	}
 
 	@Test
@@ -185,12 +186,37 @@ class NearestFirstSearchTest {
 	}
 
 	@Test
+	void aStructureLootedOrTargetedAfterItWasFoundGivesWayToTheNextOneOfItsType() {
+		var huts = new FakeWorld.Placement("huts", 10);
+		var world = new FakeWorld()
+				.instance("mod:hut", huts, 5, 0)
+				.instance("mod:hut", huts, 45, 0)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 34), 0, 20);
+		Set<InstanceKey> drawn = new HashSet<>();
+		var random = new Random(0);
+		for (int i = 0; i < 100; i++) {
+			Set<InstanceKey> lootedOrTargeted = new HashSet<>();
+			var request = new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut", "mod:tower"), 1000, 2, lootedOrTargeted::contains);
+			var search = new NearestFirstSearch<>(world.loading(1), request, new FakeClock(), random);
+			// The nearest hut loads, then is found; the tower loads.
+			assertEquals(Optional.empty(), search.step(UNLIMITED));
+			assertEquals(Optional.empty(), search.step(UNLIMITED));
+			lootedOrTargeted.add(key("mod:hut", 5, 0));
+			if (runToEnd(search) instanceof SearchResult.Found found) {
+				drawn.add(found.instance());
+			}
+		}
+
+		assertEquals(Set.of(key("mod:hut", 45, 0), key("mod:tower", 0, 20)), drawn);
+	}
+
+	@Test
 	void eachStepStopsOnceItsBudgetIsSpent() {
 		var clock = new FakeClock();
 		var huts = new FakeWorld.Placement("huts", 2);
 		// Every presence test costs 1 ms; the only Instance is far away.
 		var world = new FakeWorld(clock, 1_000_000).instance("mod:hut", huts, 50, 0);
-		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock);
+		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, 1, key -> false), clock, new Random(0));
 
 		int steps = 0;
 		SearchResult result = null;
@@ -215,7 +241,7 @@ class NearestFirstSearchTest {
 			structures.add("mod:hut_" + i);
 			world.placement("mod:hut_" + i, new FakeWorld.Placement("huts_" + i, 100));
 		}
-		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, key -> false), clock);
+		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, 1, key -> false), clock, new Random(0));
 
 		SearchResult result = null;
 		while (result == null) {
@@ -250,7 +276,7 @@ class NearestFirstSearchTest {
 		var clock = new FakeClock();
 		var huts = new FakeWorld.Placement("huts", 2);
 		var world = new FakeWorld(clock, 1_000_000).instance("mod:hut", huts, 50, 0);
-		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock);
+		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, 1, key -> false), clock, new Random(0));
 
 		assertEquals(Optional.empty(), search.step(3_000_000));
 		search.cancel();
@@ -306,6 +332,117 @@ class NearestFirstSearchTest {
 		var result = runToEnd(search(world, new BlockXZ(0, 0), 200, Set.of("mod:odd")));
 
 		assertEquals(new SearchResult.NothingFound(OVERWORLD, 200), result);
+	}
+
+	/** The Destinations of 100 searches that differ only by their random draw. */
+	private static Set<InstanceKey> drawnDestinations(FakeWorld world, Set<String> structures, int candidateTypes, Set<InstanceKey> setAside) {
+		Set<InstanceKey> drawn = new HashSet<>();
+		// Shared: the first draws of generators with neighbouring seeds are alike.
+		var random = new Random(0);
+		for (int i = 0; i < 100; i++) {
+			var request = new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, candidateTypes, setAside::contains);
+			if (runToEnd(new NearestFirstSearch<>(world, request, new FakeClock(), random)) instanceof SearchResult.Found found) {
+				assertEquals(found.instance().startChunk().minBlock(), found.pos());
+				drawn.add(found.instance());
+			}
+		}
+		return drawn;
+	}
+
+	@Test
+	void drawsAnyOfTheThreeNearestTypesAndNoOther() {
+		var world = new FakeWorld()
+				.instance("mod:hut", new FakeWorld.Placement("huts", 10), 45, 0)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 34), 0, 20)
+				.instance("mod:camp", new FakeWorld.Placement("camps", 20), -30, 0)
+				.instance("mod:ruin", new FakeWorld.Placement("ruins", 40), 5, 5);
+
+		assertEquals(Set.of(key("mod:ruin", 5, 5), key("mod:tower", 0, 20), key("mod:camp", -30, 0)),
+				drawnDestinations(world, Set.of("mod:hut", "mod:tower", "mod:camp", "mod:ruin"), 3, Set.of()));
+	}
+
+	@Test
+	void aTypeCountsOnceAndIsRepresentedByItsNearestInstance() {
+		var villages = new FakeWorld.Placement("villages", 10);
+		var world = new FakeWorld()
+				.instance("minecraft:village_plains", villages, 5, 0)
+				.instance("minecraft:village_desert", villages, 0, 12)
+				.instance("minecraft:village_plains", villages, -15, 0)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 34), 0, 40);
+
+		assertEquals(Set.of(key("minecraft:village_plains", 5, 0), key("mod:tower", 0, 40)),
+				drawnDestinations(world, Set.of("minecraft:village_plains", "minecraft:village_desert", "mod:tower"), 2, Set.of()));
+	}
+
+	@Test
+	void anotherInstanceRepresentsTheTypeWhenTheNearestIsSetAside() {
+		var villages = new FakeWorld.Placement("villages", 10);
+		var world = new FakeWorld()
+				.instance("minecraft:village_plains", villages, 5, 0)
+				.instance("minecraft:village_desert", villages, 0, 12)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 34), 0, 40);
+
+		assertEquals(Set.of(key("minecraft:village_desert", 0, 12), key("mod:tower", 0, 40)),
+				drawnDestinations(world, Set.of("minecraft:village_plains", "minecraft:village_desert", "mod:tower"), 2, Set.of(key("minecraft:village_plains", 5, 0))));
+	}
+
+	@Test
+	void anExcludedStructureLeavesItsTypeToTheOthersOfItsSet() {
+		var villages = new FakeWorld.Placement("villages", 10);
+		var world = new FakeWorld()
+				.instance("minecraft:village_plains", villages, 5, 0)
+				.instance("minecraft:village_desert", villages, 0, 12);
+
+		// An excluded Structure is not among those searched.
+		assertEquals(Set.of(key("minecraft:village_desert", 0, 12)), drawnDestinations(world, Set.of("minecraft:village_desert"), 3, Set.of()));
+	}
+
+	@Test
+	void drawsAmongTheTypesInRangeWhenThereAreFewerThanWanted() {
+		var world = new FakeWorld()
+				.instance("mod:hut", new FakeWorld.Placement("huts", 10), 5, 0)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 34), 0, 40)
+				.instance("mod:ruin", new FakeWorld.Placement("ruins", 40), 63, 0);
+
+		assertEquals(Set.of(key("mod:hut", 5, 0), key("mod:tower", 0, 40)),
+				drawnDestinations(world, Set.of("mod:hut", "mod:tower", "mod:ruin"), 3, Set.of()));
+	}
+
+	@Test
+	void stopsAsSoonAsEnoughTypesAreFound() {
+		var huts = new FakeWorld.Placement("huts", 10);
+		var world = new FakeWorld()
+				.instance("mod:hut", huts, 5, 0)
+				.instance("mod:hut", huts, 15, 0)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 34), 0, 20)
+				.instance("mod:camp", new FakeWorld.Placement("camps", 20), -30, 0);
+
+		drawnDestinations(world, Set.of("mod:hut", "mod:tower", "mod:camp"), 2, Set.of());
+
+		// Neither the second hut, whose type is found, nor the camp, farther than both types.
+		assertEquals(Set.of(new ChunkCoord(5, 0), new ChunkCoord(0, 20)), world.testedInstanceChunks());
+	}
+
+	@Test
+	void eachStepKeepsToItsBudgetWhileSeveralTypesAreSearched() {
+		var clock = new FakeClock();
+		var world = new FakeWorld(clock, 1_000_000).batchCost(1_000_000)
+				.instance("mod:hut", new FakeWorld.Placement("huts", 2), 1, 0)
+				.instance("mod:tower", new FakeWorld.Placement("towers", 3), 20, 0)
+				.instance("mod:camp", new FakeWorld.Placement("camps", 4), 0, 40);
+		var request = new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut", "mod:tower", "mod:camp"), 1000, 3, key -> false);
+		var search = new NearestFirstSearch<>(world, request, clock, new Random(0));
+
+		int steps = 0;
+		while (!search.isDone()) {
+			long before = clock.nanoTime();
+			search.step(3_000_000);
+			assertTrue(clock.nanoTime() - before <= 3_000_000, "a step overran its budget");
+			steps++;
+		}
+
+		assertTrue(steps > 10, "the search should need many steps, took " + steps);
+		assertEquals(Set.of(new ChunkCoord(1, 0), new ChunkCoord(20, 0), new ChunkCoord(0, 40)), world.testedInstanceChunks());
 	}
 
 	private static InstanceKey key(String structureId, int chunkX, int chunkZ) {
