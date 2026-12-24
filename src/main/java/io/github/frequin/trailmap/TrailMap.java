@@ -7,6 +7,7 @@ import net.fabricmc.api.ModInitializer;
 import net.minecraft.resources.Identifier;
 
 import io.github.frequin.trailmap.item.ModItems;
+import io.github.frequin.trailmap.map.TrailMapOpening;
 import io.github.frequin.trailmap.settings.TrailMapSettings;
 
 public class TrailMap implements ModInitializer {
@@ -23,6 +24,7 @@ public class TrailMap implements ModInitializer {
 	public void onInitialize() {
 		ModItems.init();
 		TrailMapSettings.init();
+		TrailMapOpening.init();
 		LOGGER.info("Trail Map loaded");
 	}
 

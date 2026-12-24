@@ -46,4 +46,18 @@ class TranslationsTest {
 		assertText(en, "item.trail_map.trail_map.tooltip", "Use in the Overworld to find a nearby structure");
 	}
 
+	@Test
+	void openingMessages() throws Exception {
+		JsonObject fr = lang("fr_fr");
+		assertText(fr, "trail_map.opening.searching", "La carte cherche une structure…");
+		assertText(fr, "trail_map.opening.nothing_found", "La carte ne trouve aucune structure proche. Réessayez plus loin");
+		assertText(fr, "trail_map.opening.wrong_dimension", "La carte ne fonctionne que dans l'Overworld");
+		assertText(fr, "trail_map.opening.interrupted", "La carte doit rester en main pendant la recherche");
+		JsonObject en = lang("en_us");
+		assertText(en, "trail_map.opening.searching", "The map is searching for a structure…");
+		assertText(en, "trail_map.opening.nothing_found", "The map finds no structure nearby. Try again farther away");
+		assertText(en, "trail_map.opening.wrong_dimension", "The map only works in the Overworld");
+		assertText(en, "trail_map.opening.interrupted", "The map must stay in your hand during the search");
+	}
+
 }

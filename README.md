@@ -4,7 +4,7 @@ Trail Map is a Minecraft (Fabric) mod that helps you go from structure to struct
 
 It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack, and also works on its own.
 
-Status: in development. The Trail Map item and the settings exist; finding maps in chests and opening them come next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
+Status: in development. A Trail Map can be opened; finding maps in chests comes next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
 
 ## Requirements
 
@@ -21,6 +21,10 @@ No config file. Settings are datapack content, in `data/trail_map/settings.json`
 | `candidate_types` | `3` | whole number, 1 to 1000 | Number of nearest structure types the destination is drawn from |
 
 A missing field takes its default value. If the file is invalid, the error is logged and the previous settings are kept.
+
+A map can lead to any structure that generates in the Overworld, those of other mods included, except the ones in the structure tag `#trail_map:excluded_destinations` (`data/trail_map/tags/worldgen/structure/excluded_destinations.json`). By default: strongholds, ruined portals, buried treasures, monuments, swamp huts and trail ruins.
+
+The opened map takes the structure's name from the translation key `structure.<namespace>.<path>`. Without a translation, the name is made from the identifier.
 
 ## License
 
