@@ -88,6 +88,33 @@ class NearestFirstSearchTest {
 		assertEquals(new SearchResult.Found(new InstanceKey(OVERWORLD, "minecraft:village_desert", new ChunkCoord(5, 3)), new BlockXZ(80, 48)), result);
 	}
 
+	/** Both placements propose the same chunk, but only the second one generates the structure there. */
+	@Test
+	void findsAStructureOfTwoPlacementsWhenTheFirstOneRejectsItsChunk() {
+		var rejecting = FakeWorld.Placement.rings("rejecting");
+		var accepting = FakeWorld.Placement.rings("accepting");
+		var world = new FakeWorld()
+				.placement("mod:hut", rejecting)
+				.decoy(rejecting, 10, 0)
+				.instance("mod:hut", accepting, 10, 0);
+
+		var result = runToEnd(search(world, new BlockXZ(0, 0), 1000, Set.of("mod:hut")));
+
+		assertEquals(new SearchResult.Found(key("mod:hut", 10, 0), new BlockXZ(160, 0)), result);
+	}
+
+	@Test
+	void aStructureOfTwoPlacementsRepresentsOnlyOneType() {
+		var first = FakeWorld.Placement.rings("first");
+		var second = FakeWorld.Placement.rings("second");
+		var world = new FakeWorld()
+				.instance("mod:hut", first, 10, 0)
+				.instance("mod:hut", second, 10, 0)
+				.instance("mod:hut", second, 20, 0);
+
+		assertEquals(Set.of(key("mod:hut", 10, 0), key("mod:hut", 20, 0)), drawnDestinations(world, Set.of("mod:hut"), 2, Set.of()));
+	}
+
 	@Test
 	void measuresDistanceFromTheOrigin() {
 		var huts = new FakeWorld.Placement("huts", 10);
@@ -99,7 +126,6 @@ class NearestFirstSearchTest {
 
 		assertEquals(new SearchResult.Found(new InstanceKey(OVERWORLD, "mod:hut", new ChunkCoord(95, 0)), new BlockXZ(1520, 0)), result);
 	}
-
 
 	@Test
 	void ignoresInstancesBeyondTheMaxRadius() {

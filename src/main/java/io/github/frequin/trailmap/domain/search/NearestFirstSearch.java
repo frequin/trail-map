@@ -42,7 +42,8 @@ public final class NearestFirstSearch<P> {
 	private final long maxRadiusSq;
 	private final List<Source<P>> sources = new ArrayList<>();
 	private final PriorityQueue<Entry<P>> heap = new PriorityQueue<>(Comparator.comparingLong(Entry::distanceSq));
-	private final Set<InstanceKey> seen = new HashSet<>();
+	/** Candidates already examined. A chunk that one placement rejects may be accepted by another. */
+	private final Set<Entry<P>> seen = new HashSet<>();
 	/** Nearest candidate, already popped, whose chunk is loading. */
 	private Entry<P> pending;
 	/** The nearest Instance of each Candidate Type found so far. */
@@ -125,7 +126,13 @@ public final class NearestFirstSearch<P> {
 		if (candidateTypes.containsKey(entry.placement())) {
 			return null;
 		}
-		return seen.add(keyOf(entry)) ? test(entry) : null;
+		return seen.add(entry) && !representsAnotherType(entry) ? test(entry) : null;
+	}
+
+	/** Whether the structure is already the nearest one of another Structure Type, whose placement it shares. */
+	private boolean representsAnotherType(Entry<P> entry) {
+		InstanceKey key = keyOf(entry);
+		return candidateTypes.values().stream().anyMatch(found -> found.instance().equals(key));
 	}
 
 	private SearchResult test(Entry<P> entry) {
