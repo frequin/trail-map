@@ -34,10 +34,14 @@ final class TestStructures {
 	 * (relative positions), then restores the chunk data.
 	 */
 	static <T> T inStructure(GameTestHelper helper, ResourceKey<Structure> structure, List<BlockPos> pieces, Supplier<T> action) {
+		return inStructure(helper, structure, ChunkPos.containing(helper.absolutePos(pieces.getFirst())), pieces, action);
+	}
+
+	/** Same, for a structure that starts in the given chunk, wherever its pieces are. */
+	static <T> T inStructure(GameTestHelper helper, ResourceKey<Structure> structure, ChunkPos startChunk, List<BlockPos> pieces, Supplier<T> action) {
 		ServerLevel level = helper.getLevel();
 		Structure value = level.registryAccess().lookupOrThrow(Registries.STRUCTURE).getOrThrow(structure).value();
 		List<BlockPos> positions = pieces.stream().map(helper::absolutePos).toList();
-		ChunkPos startChunk = ChunkPos.containing(positions.getFirst());
 		StructureStart start = new StructureStart(value, startChunk, 0,
 				new PiecesContainer(positions.stream().<StructurePiece>map(BuriedTreasurePiece::new).toList()));
 

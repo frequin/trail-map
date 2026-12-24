@@ -4,7 +4,7 @@ Trail Map is a Minecraft (Fabric) mod that helps you go from structure to struct
 
 It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack, and also works on its own.
 
-Status: in development. Trail Maps can be found in structure chests and opened; the draw among several structure types and the memory of looted structures come next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
+Status: in development. Trail Maps can be found in structure chests and opened; the draw among several structure types comes next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
 
 ## Requirements
 
@@ -30,6 +30,8 @@ Each container of a structure, in any dimension, draws once when it generates it
 | `#trail_map:container_entities` (entity types) | chest minecart |
 
 A map can lead to any structure that generates in the Overworld, those of other mods included, except the ones in the structure tag `#trail_map:excluded_destinations` (`data/trail_map/tags/worldgen/structure/excluded_destinations.json`). By default: strongholds, ruined portals, buried treasures, monuments, swamp huts and trail ruins.
+
+A map never leads to a looted structure (one where at least one of the containers above has generated its loot, even empty) or to a structure that another map already leads to, even if that map is lost. This memory is shared by all players and saved with the world, in `data/trail_map/structures.dat`. A structure emptied before the mod was installed is not known as looted.
 
 The opened map takes the structure's name from the translation key `structure.<namespace>.<path>`. Without a translation, the name is made from the identifier.
 

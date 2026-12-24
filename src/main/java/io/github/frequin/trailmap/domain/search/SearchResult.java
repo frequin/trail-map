@@ -6,12 +6,12 @@ import io.github.frequin.trailmap.domain.InstanceKey;
 /** How a search ended. */
 public sealed interface SearchResult {
 
-	/** The nearest Instance that is neither Visited nor Skipped. */
+	/** The nearest Instance that is available. */
 	record Found(InstanceKey instance, BlockXZ pos) implements SearchResult {
 	}
 
-	/** No eligible Instance within the radius; counts the Instances set aside on the way. */
-	record NothingFound(String dimension, int radius, int visitedIgnored, int skippedIgnored) implements SearchResult {
+	/** No available Instance within the radius. */
+	record NothingFound(String dimension, int radius) implements SearchResult {
 	}
 
 	/** Cancelled before it ended. */

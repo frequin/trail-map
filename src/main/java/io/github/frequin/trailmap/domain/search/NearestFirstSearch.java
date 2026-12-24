@@ -18,8 +18,8 @@ import io.github.frequin.trailmap.domain.InstanceKey;
  * placements, by exact horizontal distance from the origin.
  *
  * <p>Candidates of every placement are merged in one min-heap. The first
- * candidate popped that holds an Instance is the nearest one. Visited and
- * Skipped Instances are set aside by key before any presence test. The search
+ * candidate popped that holds an available Instance is the result. Unavailable
+ * Instances are set aside by key before any presence test. The search
  * runs in steps under a time budget given by the caller; a step also ends when
  * the nearest candidate's chunk has yet to load (see {@link #isWaiting()}).
  */
@@ -40,8 +40,6 @@ public final class NearestFirstSearch<P> {
 	private final Set<InstanceKey> seen = new HashSet<>();
 	/** Nearest candidate, already popped, whose chunk is loading. */
 	private Entry<P> pending;
-	private int visitedIgnored;
-	private int skippedIgnored;
 	private SearchResult result;
 
 	public NearestFirstSearch(WorldPort<P> world, SearchRequest request, Clock clock) {
@@ -107,24 +105,17 @@ public final class NearestFirstSearch<P> {
 		}
 		Entry<P> entry = heap.poll();
 		if (entry == null) {
-			return new SearchResult.NothingFound(request.dimension(), request.maxRadius(), visitedIgnored, skippedIgnored);
+			return new SearchResult.NothingFound(request.dimension(), request.maxRadius());
 		}
-		InstanceKey key = keyOf(entry);
-		if (!seen.add(key)) {
-			return null;
-		}
-		if (request.visited().contains(key)) {
-			visitedIgnored++;
-			return null;
-		}
-		if (request.skipped().contains(key)) {
-			skippedIgnored++;
-			return null;
-		}
-		return test(entry);
+		return seen.add(keyOf(entry)) ? test(entry) : null;
 	}
 
 	private SearchResult test(Entry<P> entry) {
+		// Asked again each time: the Instance may have become unavailable while its chunk was loading.
+		if (request.unavailable().test(keyOf(entry))) {
+			pending = null;
+			return null;
+		}
 		Presence presence = world.presence(request.dimension(), entry.structureId(), entry.placement(), entry.candidate().chunk());
 		pending = presence == Presence.PENDING ? entry : null;
 		return presence == Presence.PRESENT ? new SearchResult.Found(keyOf(entry), entry.candidate().locatePos()) : null;

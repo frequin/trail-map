@@ -24,6 +24,10 @@ import io.github.frequin.trailmap.item.ModItems;
 /** A server player without connection that records the action bar messages it receives. */
 class TestPlayer extends ServerPlayer {
 
+	/** Distance between the players of two tests, more than twice the search radius. */
+	private static final int SITE_SPACING = 10_000;
+	private static int sites;
+
 	final List<Component> overlayMessages = new ArrayList<>();
 
 	private TestPlayer(GameTestHelper helper) {
@@ -31,9 +35,13 @@ class TestPlayer extends ServerPlayer {
 		GameType.SURVIVAL.updatePlayerAbilities(getAbilities());
 	}
 
+	/** A player far from those of the other tests: the world remembers the structures their maps lead to. */
 	static TestPlayer holdingTrailMap(GameTestHelper helper) {
+		return holdingTrailMap(helper, new Vec3(0.5, 64, ++sites * SITE_SPACING + 0.5));
+	}
+
+	static TestPlayer holdingTrailMap(GameTestHelper helper, Vec3 pos) {
 		TestPlayer player = new TestPlayer(helper);
-		Vec3 pos = helper.absoluteVec(new Vec3(0.5, 1, 0.5));
 		player.setPos(pos.x, pos.y, pos.z);
 		player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(ModItems.TRAIL_MAP));
 		return player;

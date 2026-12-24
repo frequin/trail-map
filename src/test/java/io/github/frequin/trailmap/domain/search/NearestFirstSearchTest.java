@@ -28,7 +28,12 @@ class NearestFirstSearchTest {
 	}
 
 	private static NearestFirstSearch<FakeWorld.Placement> search(FakeWorld world, BlockXZ origin, int maxRadius, Set<String> structures) {
-		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, origin, structures, maxRadius, Set.of(), Set.of()), new FakeClock());
+		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, origin, structures, maxRadius, key -> false), new FakeClock());
+	}
+
+	/** A search 1000 blocks around 0, 0; {@code lootedOrTargeted} may change while it runs. */
+	private static NearestFirstSearch<FakeWorld.Placement> search(FakeWorld world, Set<String> structures, Set<InstanceKey> lootedOrTargeted) {
+		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, lootedOrTargeted::contains), new FakeClock());
 	}
 
 	@Test
@@ -102,7 +107,7 @@ class NearestFirstSearchTest {
 
 		var result = runToEnd(search(world, new BlockXZ(0, 0), 1000, Set.of("mod:hut")));
 
-		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000, 0, 0), result);
+		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000), result);
 	}
 
 	@Test
@@ -119,54 +124,64 @@ class NearestFirstSearchTest {
 	void findsNothingWhenNoSearchedStructureGeneratesInTheDimension() {
 		var result = runToEnd(search(new FakeWorld(), new BlockXZ(0, 0), 1000, Set.of("minecraft:bastion_remnant")));
 
-		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000, 0, 0), result);
+		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000), result);
 	}
 
 	@Test
-	void setsVisitedAndSkippedInstancesAsideAndCountsThem() {
+	void aLootedOrTargetedStructureIsNeverTheResultAndTheNextOneIs() {
 		var huts = new FakeWorld.Placement("huts", 10);
 		var world = new FakeWorld()
 				.instance("mod:hut", huts, 5, 0)
 				.instance("mod:hut", huts, 15, 0)
-				.instance("mod:hut", huts, 0, 25)
 				.instance("mod:hut", huts, 45, 0);
-		var visited = Set.of(key("mod:hut", 5, 0), key("mod:hut", 0, 25));
-		var skipped = Set.of(key("mod:hut", 15, 0));
+		var lootedOrTargeted = Set.of(key("mod:hut", 5, 0), key("mod:hut", 15, 0));
 
-		var result = runToEnd(new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, visited, skipped), new FakeClock()));
+		var result = runToEnd(search(world, Set.of("mod:hut"), lootedOrTargeted));
 
 		assertEquals(new SearchResult.Found(key("mod:hut", 45, 0), new BlockXZ(720, 0)), result);
+		// The others cost no chunk loading.
 		assertEquals(Set.of(new ChunkCoord(45, 0)), world.testedInstanceChunks());
 	}
 
 	@Test
-	void reportsTheSetAsideCountsWhenNothingIsLeft() {
+	void findsNothingWhenEveryStructureInRangeIsLootedOrTargeted() {
+		var huts = new FakeWorld.Placement("huts", 10);
+		var world = new FakeWorld()
+				.instance("mod:hut", huts, 5, 0)
+				.instance("mod:hut", huts, 15, 0);
+
+		var result = runToEnd(search(world, Set.of("mod:hut"), Set.of(key("mod:hut", 5, 0), key("mod:hut", 15, 0))));
+
+		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000), result);
+	}
+
+	@Test
+	void aLootedStructureDoesNotSetAsideAnotherThatSharesItsStartChunk() {
+		var shared = new FakeWorld.Placement("shared", 10);
+		var world = new FakeWorld()
+				.instance("mod:hut", shared, 25, 0)
+				.instance("mod:tower", shared, 25, 0);
+
+		var result = runToEnd(search(world, Set.of("mod:hut", "mod:tower"), Set.of(key("mod:hut", 25, 0))));
+
+		assertEquals(new SearchResult.Found(key("mod:tower", 25, 0), new BlockXZ(400, 0)), result);
+	}
+
+	@Test
+	void aStructureLootedOrTargetedWhileItsChunkLoadsGivesWayToTheNextOne() {
 		var huts = new FakeWorld.Placement("huts", 10);
 		var world = new FakeWorld()
 				.instance("mod:hut", huts, 5, 0)
 				.instance("mod:hut", huts, 15, 0)
-				.instance("mod:hut", huts, 0, 25)
-				// Visited but out of range: not counted
-				.instance("mod:hut", huts, 95, 0);
-		var visited = Set.of(key("mod:hut", 5, 0), key("mod:hut", 0, 25), key("mod:hut", 95, 0));
-		var skipped = Set.of(key("mod:hut", 15, 0));
+				.loading(1);
+		Set<InstanceKey> lootedOrTargeted = new HashSet<>();
+		var search = search(world, Set.of("mod:hut"), lootedOrTargeted);
 
-		var result = runToEnd(new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, visited, skipped), new FakeClock()));
+		assertEquals(Optional.empty(), search.step(UNLIMITED));
+		assertTrue(search.isWaiting());
+		lootedOrTargeted.add(key("mod:hut", 5, 0));
 
-		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000, 2, 1), result);
-	}
-
-	@Test
-	void setsAsideOnlyTheVisitedStructureWhenTwoShareAStartChunk() {
-		var shared = new FakeWorld.Placement("shared", 10);
-		var world = new FakeWorld()
-				.instance("mod:hut", shared, 5, 0)
-				.instance("mod:hut", shared, 25, 0)
-				.instance("mod:tower", shared, 25, 0);
-
-		var result = runToEnd(new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:tower"), 1000, Set.of(key("mod:hut", 25, 0)), Set.of()), new FakeClock()));
-
-		assertEquals(new SearchResult.Found(key("mod:tower", 25, 0), new BlockXZ(400, 0)), result);
+		assertEquals(new SearchResult.Found(key("mod:hut", 15, 0), new BlockXZ(240, 0)), runToEnd(search));
 	}
 
 	@Test
@@ -175,7 +190,7 @@ class NearestFirstSearchTest {
 		var huts = new FakeWorld.Placement("huts", 2);
 		// Every presence test costs 1 ms; the only Instance is far away.
 		var world = new FakeWorld(clock, 1_000_000).instance("mod:hut", huts, 50, 0);
-		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, Set.of(), Set.of()), clock);
+		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock);
 
 		int steps = 0;
 		SearchResult result = null;
@@ -200,7 +215,7 @@ class NearestFirstSearchTest {
 			structures.add("mod:hut_" + i);
 			world.placement("mod:hut_" + i, new FakeWorld.Placement("huts_" + i, 100));
 		}
-		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, Set.of(), Set.of()), clock);
+		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), structures, 1000, key -> false), clock);
 
 		SearchResult result = null;
 		while (result == null) {
@@ -209,7 +224,7 @@ class NearestFirstSearchTest {
 			assertTrue(clock.nanoTime() - before <= 3_000_000, "a step overran its budget");
 		}
 
-		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000, 0, 0), result);
+		assertEquals(new SearchResult.NothingFound(OVERWORLD, 1000), result);
 	}
 
 	@Test
@@ -235,7 +250,7 @@ class NearestFirstSearchTest {
 		var clock = new FakeClock();
 		var huts = new FakeWorld.Placement("huts", 2);
 		var world = new FakeWorld(clock, 1_000_000).instance("mod:hut", huts, 50, 0);
-		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, Set.of(), Set.of()), clock);
+		var search = new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock);
 
 		assertEquals(Optional.empty(), search.step(3_000_000));
 		search.cancel();
@@ -290,7 +305,7 @@ class NearestFirstSearchTest {
 
 		var result = runToEnd(search(world, new BlockXZ(0, 0), 200, Set.of("mod:odd")));
 
-		assertEquals(new SearchResult.NothingFound(OVERWORLD, 200, 0, 0), result);
+		assertEquals(new SearchResult.NothingFound(OVERWORLD, 200), result);
 	}
 
 	private static InstanceKey key(String structureId, int chunkX, int chunkZ) {

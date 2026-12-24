@@ -12,6 +12,14 @@ _Avoid_: treasure map, explorer map
 Structure an opened **Trail Map** leads to, always in the Overworld.
 _Avoid_: target, goal
 
+**Looted Structure**:
+Structure of which at least one container has generated its loot, even if that loot is empty. It can no longer be a **Destination**, for any player.
+_Avoid_: visited, explored, cleared
+
+**Targeted Structure**:
+Structure an opened **Trail Map** leads to, or has led to: it stays targeted if the map is lost. It can no longer be the **Destination** of another map, for any player.
+_Avoid_: claimed, reserved, skipped
+
 **Structure Type**:
 A `structure_set`: structures of the same set count as one type when the **Destination** is drawn.
 _Avoid_: category, kind

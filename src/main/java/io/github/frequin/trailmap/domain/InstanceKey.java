@@ -1,7 +1,5 @@
 package io.github.frequin.trailmap.domain;
 
-import java.util.Comparator;
-
 /**
  * Identifies one Instance: the dimension it is in, its Structure and the chunk
  * its structure start sits in.
@@ -11,11 +9,4 @@ import java.util.Comparator;
  * @param startChunk  chunk of the structure start
  */
 public record InstanceKey(String dimension, String structureId, ChunkCoord startChunk) {
-
-	/** A total order, for lists that must not change from one read to the next. */
-	public static final Comparator<InstanceKey> ORDER = Comparator.comparing(InstanceKey::dimension)
-			.thenComparing(InstanceKey::structureId)
-			.thenComparingInt(key -> key.startChunk().x())
-			.thenComparingInt(key -> key.startChunk().z());
-
 }

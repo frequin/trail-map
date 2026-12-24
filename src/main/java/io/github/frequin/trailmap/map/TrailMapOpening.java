@@ -42,6 +42,7 @@ import io.github.frequin.trailmap.domain.search.SearchResult;
 import io.github.frequin.trailmap.domain.search.SearchScheduler;
 import io.github.frequin.trailmap.domain.search.WorldPort;
 import io.github.frequin.trailmap.item.ModItems;
+import io.github.frequin.trailmap.memory.StructureMemory;
 import io.github.frequin.trailmap.search.MinecraftWorld;
 import io.github.frequin.trailmap.settings.TrailMapSettings;
 
@@ -141,7 +142,7 @@ public final class TrailMapOpening {
 				.map(structure -> structure.key().identifier().toString())
 				.collect(Collectors.toSet());
 		SearchRequest request = new SearchRequest(level.dimension().identifier().toString(), new BlockXZ(player.getBlockX(), player.getBlockZ()),
-				destinations, TrailMapSettings.current().searchRadius(), Set.of(), Set.of());
+				destinations, TrailMapSettings.current().searchRadius(), structure -> StructureMemory.of(level.getServer()).isLootedOrTargeted(structure));
 		return new NearestFirstSearch<>(WORLD.get().apply(level), request, Clock.SYSTEM);
 	}
 
@@ -171,6 +172,8 @@ public final class TrailMapOpening {
 			player.sendOverlayMessage(WRONG_DIMENSION);
 			return;
 		}
+		// The search has just checked, in this same call on the server thread, that no other map leads there.
+		StructureMemory.of(level.getServer()).markTargeted(found.instance());
 		ItemStack filled = filledMap(level, found);
 		opening.map().shrink(1);
 		if (opening.map().isEmpty()) {

@@ -19,6 +19,8 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.NbtOps;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
@@ -48,6 +50,7 @@ import io.github.frequin.trailmap.domain.BlockXZ;
 import io.github.frequin.trailmap.domain.ChunkCoord;
 import io.github.frequin.trailmap.item.ModItems;
 import io.github.frequin.trailmap.map.TrailMapOpening;
+import io.github.frequin.trailmap.memory.StructureMemory;
 
 /** Opening a Trail Map: the search, then the filled map, or a message and the map kept. */
 public class OpeningGameTests {
@@ -55,14 +58,14 @@ public class OpeningGameTests {
 	private static final String VILLAGE = "minecraft:village_plains";
 	private static final String VILLAGE_NAME = "structure.minecraft.village_plains";
 	private static final String SEARCHING = "trail_map.opening.searching";
-	private static final String NOTHING_FOUND = "trail_map.opening.nothing_found";
+	static final String NOTHING_FOUND = "trail_map.opening.nothing_found";
 	private static final String WRONG_DIMENSION = "trail_map.opening.wrong_dimension";
-	private static final String INTERRUPTED = "trail_map.opening.interrupted";
+	static final String INTERRUPTED = "trail_map.opening.interrupted";
 
 	private static final TagKey<Structure> EXCLUDED = TagKey.create(Registries.STRUCTURE, Identifier.parse("trail_map:excluded_destinations"));
 
 	/** Enough ticks for a search over fake structures to end. */
-	private static final int SEARCH_TICKS = 5;
+	static final int SEARCH_TICKS = 5;
 
 	@GameTest
 	public void theMapBecomesAFilledMapWithTheNameAndAMarkerOnTheStructure(GameTestHelper helper) {
@@ -339,6 +342,7 @@ public class OpeningGameTests {
 
 		helper.runAfterDelay(SEARCH_TICKS, () -> {
 			ItemStack opened = player.getMainHandItem();
+			Tag memory = StructureMemory.TYPE.codec().encodeStart(NbtOps.INSTANCE, StructureMemory.of(helper.getLevel().getServer())).getOrThrow();
 			CartographyTableMenu menu = new CartographyTableMenu(0, player.getInventory(), ContainerLevelAccess.create(helper.getLevel(), helper.absolutePos(BlockPos.ZERO)));
 			menu.getSlot(0).set(opened.copy());
 			menu.getSlot(1).set(new ItemStack(Items.MAP));
@@ -348,12 +352,14 @@ public class OpeningGameTests {
 			Optional<RecipeHolder<CraftingRecipe>> recipe = helper.getLevel().recipeAccess().getRecipeFor(RecipeType.CRAFTING, input, helper.getLevel());
 			helper.assertTrue(recipe.isPresent(), "no cloning recipe for an opened map");
 			assertCopy(helper, opened, recipe.get().value().assemble(input));
+			helper.assertTrue(StructureMemory.TYPE.codec().encodeStart(NbtOps.INSTANCE, StructureMemory.of(helper.getLevel().getServer())).getOrThrow().equals(memory),
+					"copying the map changed the looted or targeted structures");
 			helper.succeed();
 		});
 	}
 
 	/** Uses the map in hand; the search it starts sees the given structures, and lasts until they finish loading. */
-	private static FakeStructures use(TestPlayer player, Map<String, ChunkCoord> instances) {
+	static FakeStructures use(TestPlayer player, Map<String, ChunkCoord> instances) {
 		FakeStructures structures = new FakeStructures(instances);
 		TrailMapOpening.withWorld(level -> structures, player::useHeldItem);
 		return structures;
@@ -363,7 +369,7 @@ public class OpeningGameTests {
 		return helper.getLevel().registryAccess().lookupOrThrow(Registries.STRUCTURE);
 	}
 
-	private static void assertLeadsTo(GameTestHelper helper, ItemStack map, String nameKey, ChunkCoord chunk) {
+	static void assertLeadsTo(GameTestHelper helper, ItemStack map, String nameKey, ChunkCoord chunk) {
 		helper.assertTrue(map.is(Items.FILLED_MAP) && map.getCount() == 1, "expected a filled map, got " + map);
 		helper.assertTrue(isTranslation(map.get(DataComponents.ITEM_NAME), nameKey), "map name " + map.get(DataComponents.ITEM_NAME));
 		MapDecorations decorations = map.get(DataComponents.MAP_DECORATIONS);
@@ -374,7 +380,7 @@ public class OpeningGameTests {
 	}
 
 	/** The map is still in the hand, not opened, and the last message is the given one. */
-	private static void assertKept(GameTestHelper helper, TestPlayer player, String message) {
+	static void assertKept(GameTestHelper helper, TestPlayer player, String message) {
 		assertUntouched(helper, player.getMainHandItem());
 		assertNotOpened(helper, player, message);
 		helper.assertTrue(player.count(ModItems.TRAIL_MAP) == 1, "the player has " + player.count(ModItems.TRAIL_MAP) + " Trail Maps");
@@ -395,7 +401,7 @@ public class OpeningGameTests {
 		helper.assertTrue(ItemStack.isSameItemSameComponents(original, copy), "copy " + copy.getComponentsPatch() + " of " + original.getComponentsPatch());
 	}
 
-	private static boolean isTranslation(Component component, String key) {
+	static boolean isTranslation(Component component, String key) {
 		return component != null && component.getContents() instanceof TranslatableContents t && t.getKey().equals(key);
 	}
 

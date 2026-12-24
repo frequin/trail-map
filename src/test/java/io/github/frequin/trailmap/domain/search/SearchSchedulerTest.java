@@ -29,7 +29,7 @@ class SearchSchedulerTest {
 	private NearestFirstSearch<FakeWorld.Placement> searchFor(int chunkX, int chunkZ) {
 		var huts = new FakeWorld.Placement("huts", 2);
 		var world = new FakeWorld(clock, MS).instance("mod:hut", huts, chunkX, chunkZ);
-		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, Set.of(), Set.of()), clock);
+		return new NearestFirstSearch<>(world, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock);
 	}
 
 	private void start(String player, NearestFirstSearch<?> search) {
@@ -135,7 +135,7 @@ class SearchSchedulerTest {
 		var huts = new FakeWorld.Placement("huts", 100);
 		// Never loads within this test.
 		var loading = new FakeWorld(clock, MS).instance("mod:hut", huts, 0, 0).loading(Integer.MAX_VALUE);
-		start("alex", new NearestFirstSearch<>(loading, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, Set.of(), Set.of()), clock));
+		start("alex", new NearestFirstSearch<>(loading, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock));
 
 		scheduler.tick();
 		assertEquals(MS, clock.nanoTime());
@@ -156,7 +156,7 @@ class SearchSchedulerTest {
 	void aSearchEndingMayCancelOneThatWaits() {
 		var huts = new FakeWorld.Placement("huts", 100);
 		var loading = new FakeWorld(clock, MS).instance("mod:hut", huts, 0, 0).loading(Integer.MAX_VALUE);
-		start("alex", new NearestFirstSearch<>(loading, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, Set.of(), Set.of()), clock));
+		start("alex", new NearestFirstSearch<>(loading, new SearchRequest(OVERWORLD, new BlockXZ(0, 0), Set.of("mod:hut"), 1000, key -> false), clock));
 		scheduler.start("steve", searchFor(0, 0), result -> scheduler.cancel("alex"));
 
 		scheduler.tick();

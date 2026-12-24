@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.OptionalInt;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
@@ -13,15 +14,21 @@ import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.StructureManager;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import io.github.frequin.trailmap.TrailMap;
+import io.github.frequin.trailmap.domain.ChunkCoord;
+import io.github.frequin.trailmap.domain.InstanceKey;
 import io.github.frequin.trailmap.item.ModItems;
+import io.github.frequin.trailmap.memory.StructureMemory;
 import io.github.frequin.trailmap.settings.TrailMapSettings;
 
 /**
- * When a structure container generates its loot, one draw after the vanilla loot may add a Trail Map. Loot tables are
+ * When a structure container generates its loot, the structure becomes looted, and one draw after the vanilla loot may add a Trail Map. Loot tables are
  * never modified.
  */
 public final class ContainerLoot {
@@ -50,12 +57,26 @@ public final class ContainerLoot {
 	}
 
 	private static void generated(Container container, ServerLevel level, BlockPos pos) {
-		StructureInstance.at(level, pos).ifPresent(structure -> {
-			// Everything known about the structure at this point holds even if the loot is empty or the draw fails.
-			if (!container.isEmpty()) {
-				drawTrailMap(container, level.getRandom());
+		List<InstanceKey> structures = structuresAt(level, pos);
+		// Looted even if the loot is empty or the draw fails.
+		structures.forEach(StructureMemory.of(level.getServer())::markLooted);
+		if (!structures.isEmpty() && !container.isEmpty()) {
+			drawTrailMap(container, level.getRandom());
+		}
+	}
+
+	/** Every structure that has a piece at this position: several may overlap there. */
+	private static List<InstanceKey> structuresAt(ServerLevel level, BlockPos pos) {
+		StructureManager manager = level.structureManager();
+		Registry<Structure> registry = level.registryAccess().lookupOrThrow(Registries.STRUCTURE);
+		List<InstanceKey> structures = new ArrayList<>();
+		for (StructureStart start : manager.startsForStructure(pos.getX() >> 4, pos.getZ() >> 4, structure -> true)) {
+			if (manager.structureHasPieceAt(pos, start)) {
+				registry.getResourceKey(start.getStructure()).ifPresent(structure -> structures.add(new InstanceKey(level.dimension().identifier().toString(),
+						structure.identifier().toString(), new ChunkCoord(start.getChunkPos().x(), start.getChunkPos().z()))));
 			}
-		});
+		}
+		return structures;
 	}
 
 	private static void drawTrailMap(Container container, RandomSource random) {

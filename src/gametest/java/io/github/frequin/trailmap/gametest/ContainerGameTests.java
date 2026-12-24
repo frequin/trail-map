@@ -45,7 +45,7 @@ public class ContainerGameTests {
 
 	private static final String MINESHAFT_LOOT = "minecraft:chests/abandoned_mineshaft";
 	private static final String ONE_STONE = "trail_map-gametest:one_stone";
-	private static final BlockPos POS = new BlockPos(1, 1, 1);
+	static final BlockPos POS = new BlockPos(1, 1, 1);
 
 	/** All the draws are in the same structure: maps already found there do not lower the chance. */
 	@GameTest
@@ -296,7 +296,7 @@ public class ContainerGameTests {
 	}
 
 	/** Places {@code block}, then {@code times} times: gives it {@code table}, unpacks it and counts its Trail Maps. */
-	private static int unpackedTimes(GameTestHelper helper, Block block, String table, int times) {
+	static int unpackedTimes(GameTestHelper helper, Block block, String table, int times) {
 		return unpackedTimes(helper, block, table, times, container -> { });
 	}
 
