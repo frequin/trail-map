@@ -4,7 +4,7 @@ Trail Map is a Minecraft (Fabric) mod that helps you go from structure to struct
 
 It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack, and also works on its own.
 
-Status: in development. The Trail Map item and the settings exist; finding maps in chests and opening them come next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
+Status: in development. Trail Maps can be found in structure chests; opening them comes next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
 
 ## Requirements
 
@@ -21,6 +21,13 @@ No config file. Settings are datapack content, in `data/trail_map/settings.json`
 | `candidate_types` | `3` | whole number, 1 to 1000 | Number of nearest structure types the destination is drawn from |
 
 A missing field takes its default value. If the file is invalid, the error is logged and the previous settings are kept.
+
+Each container of a structure, in any dimension, draws once when it generates its loot, unless its loot table gives nothing. Loot tables are not modified. The containers concerned are listed in two tags:
+
+| Tag | Default content |
+|---|---|
+| `#trail_map:containers` (blocks) | chest, trapped chest, barrel |
+| `#trail_map:container_entities` (entity types) | chest minecart |
 
 ## License
 

@@ -8,7 +8,8 @@
     "fabric-gametest": [
       "io.github.frequin.trailmap.gametest.SmokeGameTests",
       "io.github.frequin.trailmap.gametest.ItemsGameTests",
-      "io.github.frequin.trailmap.gametest.SettingsGameTests"
+      "io.github.frequin.trailmap.gametest.SettingsGameTests",
+      "io.github.frequin.trailmap.gametest.ContainerGameTests"
     ]
   },
   "depends": {
