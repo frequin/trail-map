@@ -1,0 +1,5 @@
+{
+  "chance": 0.1,
+  "search_radius": 2500,
+  "candidate_types": 3
+}

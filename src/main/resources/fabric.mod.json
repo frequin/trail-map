@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "id": "trail_map",
+  "version": "${version}",
+
+  "name": "Trail Map",
+  "description": "Chests found in structures may contain a map that leads to another structure nearby.",
+  "authors": [
+    "Florent Requin"
+  ],
+  "contact": {
+    "homepage": "https://github.com/frequin/trail-map",
+    "sources": "https://github.com/frequin/trail-map",
+    "issues": "https://github.com/frequin/trail-map/issues"
+  },
+
+  "license": "MIT",
+
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "io.github.frequin.trailmap.TrailMap"
+    ]
+  },
+  "depends": {
+    "fabricloader": ">=${loader_version}",
+    "fabric-api": "*",
+    "minecraft": "~${minecraft_version}"
+  }
+}

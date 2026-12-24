@@ -2,9 +2,25 @@
 
 Trail Map is a Minecraft (Fabric) mod that helps you go from structure to structure: chests found in structures may contain a map that leads to another one nearby.
 
-Status: not started. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
+It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack, and also works on its own.
 
-It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack, and will also work on its own.
+Status: in development. The Trail Map item and the settings exist; finding maps in chests and opening them come next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
+
+## Requirements
+
+Minecraft 26.3 with [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api). Required on both the server and every client.
+
+## Configuration
+
+No config file. Settings are datapack content, in `data/trail_map/settings.json`, reread on `/reload`:
+
+| Field | Default | Allowed values | Meaning |
+|---|---|---|---|
+| `chance` | `0.1` | 0 to 1 | Chance that a structure container receives a Trail Map |
+| `search_radius` | `2500` | whole number, 1 to 100000 | Maximum distance to the destination, in blocks |
+| `candidate_types` | `3` | whole number, 1 to 1000 | Number of nearest structure types the destination is drawn from |
+
+A missing field takes its default value. If the file is invalid, the error is logged and the previous settings are kept.
 
 ## License
 
