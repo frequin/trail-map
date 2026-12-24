@@ -4,7 +4,7 @@ Trail Map is a Minecraft (Fabric) mod that helps you go from structure to struct
 
 It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack, and also works on its own.
 
-Status: in development. Trail Maps can be found in structure chests and opened; the draw among several structure types and the memory of looted structures come next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
+Status: in development. Trail Maps can be found in structure chests and opened; the memory of looted structures comes next. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
 
 ## Requirements
 

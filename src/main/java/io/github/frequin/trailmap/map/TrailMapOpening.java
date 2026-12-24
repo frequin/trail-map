@@ -6,6 +6,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
 import java.util.function.Supplier;
+import java.util.random.RandomGenerator;
 import java.util.stream.Collectors;
 
 import org.jspecify.annotations.Nullable;
@@ -140,9 +141,10 @@ public final class TrailMapOpening {
 				.filter(structure -> !structure.is(EXCLUDED_DESTINATIONS))
 				.map(structure -> structure.key().identifier().toString())
 				.collect(Collectors.toSet());
+		TrailMapSettings settings = TrailMapSettings.current();
 		SearchRequest request = new SearchRequest(level.dimension().identifier().toString(), new BlockXZ(player.getBlockX(), player.getBlockZ()),
-				destinations, TrailMapSettings.current().searchRadius(), Set.of(), Set.of());
-		return new NearestFirstSearch<>(WORLD.get().apply(level), request, Clock.SYSTEM);
+				destinations, settings.searchRadius(), settings.candidateTypes(), Set.of(), Set.of());
+		return new NearestFirstSearch<>(WORLD.get().apply(level), request, Clock.SYSTEM, RandomGenerator.getDefault());
 	}
 
 	private static void end(Opening opening, SearchResult result) {

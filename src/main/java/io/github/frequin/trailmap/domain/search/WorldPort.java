@@ -9,7 +9,7 @@ import io.github.frequin.trailmap.domain.ChunkCoord;
  * What the search needs to know about a world. Implemented by the Minecraft
  * adapter from the chunk generator, and by fakes in tests.
  *
- * @param <P> the adapter's placement type. Placements are compared with
+ * @param <P> the adapter's placement type, one placement being one Structure Type. Placements are compared with
  *            {@code equals}: Structures sharing a placement are searched together.
  */
 public interface WorldPort<P> {

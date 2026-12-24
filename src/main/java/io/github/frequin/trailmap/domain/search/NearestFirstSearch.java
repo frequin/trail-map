@@ -9,17 +9,21 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.PriorityQueue;
 import java.util.Set;
+import java.util.random.RandomGenerator;
 
 import io.github.frequin.trailmap.domain.Clock;
 import io.github.frequin.trailmap.domain.InstanceKey;
 
 /**
- * Finds the nearest Instance of any searchable Structure, across all their
- * placements, by exact horizontal distance from the origin.
+ * Finds the nearest Instance of each of the nearest Structure Types, by exact
+ * horizontal distance from the origin, and draws one of them at random.
  *
- * <p>Candidates of every placement are merged in one min-heap. The first
- * candidate popped that holds an Instance is the nearest one. Visited and
- * Skipped Instances are set aside by key before any presence test. The search
+ * <p>A placement is a Structure Type. Candidates of every placement are merged
+ * in one min-heap. The first candidate of a placement popped that holds an
+ * Instance is its nearest one: the placement becomes a Candidate Type and is no
+ * longer searched. The search ends once it has enough Candidate Types, or
+ * nothing left to examine. Visited and Skipped Instances are set aside by key
+ * before any presence test. The search
  * runs in steps under a time budget given by the caller; a step also ends when
  * the nearest candidate's chunk has yet to load (see {@link #isWaiting()}).
  */
@@ -34,20 +38,24 @@ public final class NearestFirstSearch<P> {
 	private final WorldPort<P> world;
 	private final SearchRequest request;
 	private final Clock clock;
+	private final RandomGenerator random;
 	private final long maxRadiusSq;
 	private final List<Source<P>> sources = new ArrayList<>();
 	private final PriorityQueue<Entry<P>> heap = new PriorityQueue<>(Comparator.comparingLong(Entry::distanceSq));
 	private final Set<InstanceKey> seen = new HashSet<>();
 	/** Nearest candidate, already popped, whose chunk is loading. */
 	private Entry<P> pending;
+	/** The nearest Instance of each Candidate Type found so far. */
+	private final Map<P, SearchResult.Found> candidateTypes = new LinkedHashMap<>();
 	private int visitedIgnored;
 	private int skippedIgnored;
 	private SearchResult result;
 
-	public NearestFirstSearch(WorldPort<P> world, SearchRequest request, Clock clock) {
+	public NearestFirstSearch(WorldPort<P> world, SearchRequest request, Clock clock, RandomGenerator random) {
 		this.world = world;
 		this.request = request;
 		this.clock = clock;
+		this.random = random;
 		this.maxRadiusSq = (long) request.maxRadius() * request.maxRadius();
 
 		Map<P, List<String>> structuresByPlacement = new LinkedHashMap<>();
@@ -107,7 +115,10 @@ public final class NearestFirstSearch<P> {
 		}
 		Entry<P> entry = heap.poll();
 		if (entry == null) {
-			return new SearchResult.NothingFound(request.dimension(), request.maxRadius(), visitedIgnored, skippedIgnored);
+			return !candidateTypes.isEmpty() ? draw() : new SearchResult.NothingFound(request.dimension(), request.maxRadius(), visitedIgnored, skippedIgnored);
+		}
+		if (candidateTypes.containsKey(entry.placement())) {
+			return null;
 		}
 		InstanceKey key = keyOf(entry);
 		if (!seen.add(key)) {
@@ -127,7 +138,18 @@ public final class NearestFirstSearch<P> {
 	private SearchResult test(Entry<P> entry) {
 		Presence presence = world.presence(request.dimension(), entry.structureId(), entry.placement(), entry.candidate().chunk());
 		pending = presence == Presence.PENDING ? entry : null;
-		return presence == Presence.PRESENT ? new SearchResult.Found(keyOf(entry), entry.candidate().locatePos()) : null;
+		if (presence != Presence.PRESENT) {
+			return null;
+		}
+		candidateTypes.put(entry.placement(), new SearchResult.Found(keyOf(entry), entry.candidate().locatePos()));
+		sources.removeIf(source -> source.placement().equals(entry.placement()));
+		return candidateTypes.size() == request.candidateTypes() ? draw() : null;
+	}
+
+	/** Draws the Destination, each Candidate Type having the same chance. */
+	private SearchResult draw() {
+		List<SearchResult.Found> found = List.copyOf(candidateTypes.values());
+		return found.get(random.nextInt(found.size()));
 	}
 
 	private InstanceKey keyOf(Entry<P> entry) {
