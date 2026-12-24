@@ -1,0 +1,10 @@
+{
+  "values": [
+    "minecraft:stronghold",
+    "#minecraft:ruined_portal",
+    "minecraft:buried_treasure",
+    "minecraft:monument",
+    "minecraft:swamp_hut",
+    "minecraft:trail_ruins"
+  ]
+}

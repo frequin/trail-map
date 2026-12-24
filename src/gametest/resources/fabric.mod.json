@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "id": "trail_map-gametest",
+  "version": "1.0.0",
+  "name": "Trail Map game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "io.github.frequin.trailmap.gametest.SmokeGameTests",
+      "io.github.frequin.trailmap.gametest.ItemsGameTests",
+      "io.github.frequin.trailmap.gametest.OpeningGameTests",
+      "io.github.frequin.trailmap.gametest.SettingsGameTests",
+      "io.github.frequin.trailmap.gametest.ContainerGameTests",
+      "io.github.frequin.trailmap.gametest.MemoryGameTests"
+    ]
+  },
+  "depends": {
+    "trail_map": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "required": true,
+  "package": "io.github.frequin.trailmap.mixin",
+  "compatibilityLevel": "JAVA_25",
+  "mixins": [
+    "ContainerEntityMixin",
+    "MapItemSavedDataInvoker",
+    "RandomizableContainerMixin"
+  ],
+  "client": [],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
