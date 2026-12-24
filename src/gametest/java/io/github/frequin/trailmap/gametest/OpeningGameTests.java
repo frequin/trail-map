@@ -27,7 +27,9 @@ import net.minecraft.nbt.Tag;
 import net.minecraft.network.DisconnectionDetails;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.network.protocol.game.ClientboundMapItemDataPacket;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.tags.TagKey;
@@ -46,7 +48,11 @@ import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
+import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
+import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.SavedDataStorage;
 
 import io.github.frequin.trailmap.TrailMap;
 import io.github.frequin.trailmap.domain.BlockXZ;
@@ -84,10 +90,41 @@ public class OpeningGameTests {
 			helper.assertTrue(player.count(Items.FILLED_MAP) == 1 && player.count(ModItems.TRAIL_MAP) == 0, "one map should give one map");
 			MapItemSavedData data = MapItem.getSavedData(map, helper.getLevel());
 			helper.assertTrue(data != null, "the opened map has no map data");
-			int halfWidth = 64 << data.scale;
-			BlockXZ pos = village.minBlock();
-			helper.assertTrue(Math.abs(pos.x() - data.centerX) <= halfWidth && Math.abs(pos.z() - data.centerZ) <= halfWidth,
-					pos + " is outside the map centred on " + data.centerX + ", " + data.centerZ);
+			assertCentredOn(helper, data, village.minBlock());
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void theClientReceivesTheMarkerInTheMiddleOfTheMap(GameTestHelper helper) {
+		TestPlayer player = TestPlayer.holdingTrailMap(helper);
+		use(player, Map.of(VILLAGE, player.chunkEast(40))).finishLoading();
+
+		helper.runAfterDelay(SEARCH_TICKS, () -> {
+			ItemStack map = player.getMainHandItem();
+			MapItemSavedData data = MapItem.getSavedData(map, helper.getLevel());
+			data.tickCarriedBy(player, map, null);
+			helper.assertTrue(data.getUpdatePacket(map.get(DataComponents.MAP_ID), player) instanceof ClientboundMapItemDataPacket packet
+					&& packet.decorations().orElseThrow().stream().anyMatch(marker -> marker.type().equals(MapDecorationTypes.RED_X) && marker.x() == 0 && marker.y() == 0),
+					"no marker in the middle: " + data.getDecorations());
+			helper.succeed();
+		});
+	}
+
+	@GameTest
+	public void theOpenedMapStaysCentredOnTheStructureAfterARestart(GameTestHelper helper) {
+		TestPlayer player = TestPlayer.holdingTrailMap(helper);
+		ChunkCoord village = player.chunkEast(40);
+		use(player, Map.of(VILLAGE, village)).finishLoading();
+
+		helper.runAfterDelay(SEARCH_TICKS, () -> {
+			MinecraftServer server = helper.getLevel().getServer();
+			MapId id = player.getMainHandItem().get(DataComponents.MAP_ID);
+			helper.assertTrue(server.saveEverything(true, true, true), "the world was not saved");
+			SavedDataStorage restarted = new SavedDataStorage(server.getWorldPath(LevelResource.DATA), server.getFixerUpper(), server.registryAccess());
+			MapItemSavedData read = restarted.get(MapItemSavedData.type(id));
+			helper.assertTrue(read != null && read != MapItem.getSavedData(id, helper.getLevel()), "no map in the save");
+			assertCentredOn(helper, read, village.minBlock());
 			helper.succeed();
 		});
 	}
@@ -433,6 +470,10 @@ public class OpeningGameTests {
 		MapDecorations.Entry marker = decorations.decorations().values().iterator().next();
 		BlockXZ pos = chunk.minBlock();
 		helper.assertTrue(marker.x() == pos.x() && marker.z() == pos.z(), "marker at " + marker.x() + ", " + marker.z() + ", structure at " + pos);
+	}
+
+	private static void assertCentredOn(GameTestHelper helper, MapItemSavedData data, BlockXZ pos) {
+		helper.assertTrue(data.centerX == pos.x() && data.centerZ == pos.z(), "map centred on " + data.centerX + ", " + data.centerZ + ", structure at " + pos);
 	}
 
 	/** The map is still in the hand, not opened, and the last message is the given one. */

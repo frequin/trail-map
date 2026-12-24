@@ -9,7 +9,7 @@ Status: in development. The spec is in the [issues](https://github.com/frequin/t
 ## The Trail Map
 
 - Every chest, trapped chest, barrel or chest minecart of a structure has a 10% chance to hold a **Trail Map** in addition to its loot. Unopened maps do not stack.
-- Right-click it in the Overworld and keep it in hand: after a short search, it becomes a filled map with the name and position of a structure within 2,500 blocks, drawn among the three nearest structure types.
+- Right-click it in the Overworld and keep it in hand: after a short search, it becomes a filled map centred on a structure within 2,500 blocks, with its name and position. The structure is drawn among the three nearest structure types.
 - If nothing is found, in another dimension, or if the map leaves your hand during the search, it stays unopened.
 - An opened map is a vanilla map: it can be copied for your team.
 

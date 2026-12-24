@@ -27,10 +27,11 @@ import net.minecraft.util.Prediction;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.MapItem;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.saveddata.maps.MapDecorationTypes;
+import net.minecraft.world.level.saveddata.maps.MapId;
 import net.minecraft.world.level.saveddata.maps.MapItemSavedData;
 
 import io.github.frequin.trailmap.Seam;
@@ -44,6 +45,7 @@ import io.github.frequin.trailmap.domain.search.SearchScheduler;
 import io.github.frequin.trailmap.domain.search.WorldPort;
 import io.github.frequin.trailmap.item.ModItems;
 import io.github.frequin.trailmap.memory.StructureMemory;
+import io.github.frequin.trailmap.mixin.MapItemSavedDataInvoker;
 import io.github.frequin.trailmap.search.MinecraftWorld;
 import io.github.frequin.trailmap.settings.TrailMapSettings;
 
@@ -188,10 +190,16 @@ public final class TrailMapOpening {
 		level.playSound(null, player, SoundEvents.UI_CARTOGRAPHY_TABLE_TAKE_RESULT, player.getSoundSource(), 1.0F, 1.0F);
 	}
 
+	/** A vanilla filled map centred on the structure. */
 	private static ItemStack filledMap(ServerLevel level, SearchResult.Found found) {
 		BlockPos pos = new BlockPos(found.pos().x(), 0, found.pos().z());
-		ItemStack map = MapItem.create(level, pos.getX(), pos.getZ(), MAP_SCALE, true, true);
-		MapBackground.draw(level, MapItem.getSavedData(map, level));
+		// MapItem.create would snap the centre to the grid of the vanilla maps.
+		MapItemSavedData data = MapItemSavedDataInvoker.create(pos.getX(), pos.getZ(), MAP_SCALE, true, true, false, level.dimension());
+		MapId id = level.getFreeMapId();
+		level.setMapData(id, data);
+		MapBackground.draw(level, data);
+		ItemStack map = new ItemStack(Items.FILLED_MAP);
+		map.set(DataComponents.MAP_ID, id);
 		MapItemSavedData.addTargetDecoration(map, pos, "+", MapDecorationTypes.RED_X);
 		map.set(DataComponents.ITEM_NAME, StructureNames.of(Identifier.parse(found.instance().structureId())));
 		return map;
