@@ -108,11 +108,11 @@ public class SettingsGameTests {
 			.thenSucceed();
 	}
 
-	private static void assertSettings(GameTestHelper helper, TrailMapSettings expected) {
+	static void assertSettings(GameTestHelper helper, TrailMapSettings expected) {
 		helper.assertTrue(TrailMapSettings.current().equals(expected), "expected " + expected + ", got " + TrailMapSettings.current());
 	}
 
-	private static void reload(GameTestHelper helper) {
+	static void reload(GameTestHelper helper) {
 		MinecraftServer server = helper.getLevel().getServer();
 		try {
 			server.getCommands().getDispatcher().execute("reload", server.createCommandSourceStack().withSuppressedOutput());
@@ -122,7 +122,7 @@ public class SettingsGameTests {
 	}
 
 	/** Creates an empty datapack in the world's datapacks folder, found by the next {@code /reload}. */
-	private static Path pack(GameTestHelper helper, String name) {
+	static Path pack(GameTestHelper helper, String name) {
 		Path pack = helper.getLevel().getServer().getWorldPath(LevelResource.DATAPACK_DIR).resolve(name);
 		delete(pack);
 		int format = SharedConstants.DATA_PACK_FORMAT_MAJOR;
@@ -130,7 +130,7 @@ public class SettingsGameTests {
 		return pack;
 	}
 
-	private static void writeSettings(Path pack, String contents) {
+	static void writeSettings(Path pack, String contents) {
 		write(pack.resolve("data/trail_map/settings.json"), contents);
 	}
 
@@ -143,7 +143,7 @@ public class SettingsGameTests {
 		}
 	}
 
-	private static void delete(Path directory) {
+	static void delete(Path directory) {
 		if (!Files.exists(directory)) {
 			return;
 		}

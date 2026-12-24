@@ -22,6 +22,9 @@
       "io.github.frequin.trailmap.TrailMap"
     ]
   },
+  "mixins": [
+    "trail_map.mixins.json"
+  ],
   "depends": {
     "fabricloader": ">=${loader_version}",
     "fabric-api": "*",
