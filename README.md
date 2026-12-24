@@ -6,6 +6,13 @@ It is written for the [Nomad](https://github.com/frequin/nomad-modpack) modpack,
 
 Status: in development. The spec is in the [issues](https://github.com/frequin/trail-map/issues).
 
+## The Trail Map
+
+- Every chest, trapped chest, barrel or chest minecart of a structure has a 10% chance to hold a **Trail Map** in addition to its loot. Unopened maps do not stack.
+- Right-click it in the Overworld and keep it in hand: after a short search, it becomes a filled map with the name and position of a structure within 2,500 blocks, drawn among the three nearest structure types.
+- If nothing is found, in another dimension, or if the map leaves your hand during the search, it stays unopened.
+- An opened map is a vanilla map: it can be copied for your team.
+
 ## Requirements
 
 Minecraft 26.3 with [Fabric Loader](https://fabricmc.net/use/) and [Fabric API](https://modrinth.com/mod/fabric-api). Required on both the server and every client.
@@ -38,3 +45,8 @@ The opened map takes the structure's name from the translation key `structure.<n
 ## License
 
 [MIT](LICENSE.md)
+
+Origin of the copied code:
+
+- [Stronghold Map](https://github.com/frequin/stronghold-map) (MIT): project base, container draw and map opening.
+- [Adventurer's Compass](https://github.com/frequin/adventurers-compass): the search engine (`domain` package) and its tests only. Florent Requin wrote these files and places them here under MIT; the rest of that mod stays under CC BY-NC-SA and nothing else is taken from it.
